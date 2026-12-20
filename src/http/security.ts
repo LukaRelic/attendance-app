@@ -10,7 +10,8 @@ export function installSecurity(app: FastifyInstance, config: Config): void {
       "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
     );
     reply.header('X-Content-Type-Options', 'nosniff');
-    reply.header('Referrer-Policy', 'no-referrer');
+    // With no-referrer, browsers send "Origin: null" with forms, and the CSRF check refuses them.
+    reply.header('Referrer-Policy', 'same-origin');
 
     const contentType = reply.getHeader('content-type');
     if (typeof contentType === 'string' && contentType.startsWith('text/html')) {

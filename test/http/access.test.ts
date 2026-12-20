@@ -134,7 +134,9 @@ void test('access control with sessions and roles from the database', async (t) 
     const response = await get(app, '/test/administrator?name=invented-query', session.cookies);
     assert.equal(response.statusCode, 403);
     const denied = await auditEntries(testApp, 'access.denied');
-    assert.deepEqual(denied.at(-1)?.details, { method: 'GET', route: '/test/administrator' });
+    // The first test already caused this refusal, so it isn't recorded again.
+    assert.equal(denied.filter((entry) => entry.actor_user_id === users.resident.id
+      && entry.details.method === 'GET' && entry.details.route === '/test/administrator').length, 1);
     assert.doesNotMatch(JSON.stringify(denied), /invented-query/);
   });
 });

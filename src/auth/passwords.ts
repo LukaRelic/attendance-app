@@ -37,7 +37,23 @@ export function generateTemporaryPassword(): string {
   ).join('-');
 }
 
-export type PasswordProblem = 'too_short' | 'too_long' | 'equals_username';
+export type PasswordProblem = 'too_short' | 'too_long' | 'equals_username' | 'too_simple';
+
+const COMMON_WORDS = new Set([
+  'admin', 'administrator', 'changeme', 'geheim', 'hallo', 'iloveyou', 'kennwort', 'letmein',
+  'passwort', 'password', 'qwertz', 'qwerty', 'schatz', 'sommer', 'test', 'welcome', 'willkommen', 'winter'
+]);
+const SEQUENCES = ['1234567890', 'abcdefghijklmnopqrstuvwxyz', 'qwertzuiopasdfghjklyxcvbnm', 'qwertyuiopasdfghjklzxcvbnm']
+  .flatMap((sequence) => [sequence, [...sequence].reverse().join('')])
+  .map((sequence) => sequence.repeat(Math.ceil(128 / sequence.length) + 1));
+
+/** Catches what people try first. It does not replace a list of leaked passwords. */
+function isTooSimple(password: string): boolean {
+  const lower = password.toLowerCase();
+  if (new Set(lower).size < 5 || SEQUENCES.some((sequence) => sequence.includes(lower))) return true;
+  const letters = lower.replace(/[^\p{L}]/gu, '');
+  return [...COMMON_WORDS].some((word) => letters !== '' && letters.replaceAll(word, '') === '');
+}
 
 export function checkNewPassword(password: string, username: string): PasswordProblem | null {
   const normalizedPassword = password.normalize('NFC');
@@ -48,5 +64,6 @@ export function checkNewPassword(password: string, username: string): PasswordPr
   if (normalizedPassword.toLowerCase() === username.normalize('NFC').toLowerCase()) {
     return 'equals_username';
   }
+  if (isTooSimple(normalizedPassword)) return 'too_simple';
   return null;
 }

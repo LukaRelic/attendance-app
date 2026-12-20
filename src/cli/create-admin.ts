@@ -5,8 +5,9 @@ import {
 } from '../accounts/repository.ts';
 import { isValidUsername, normalizeUsername } from '../accounts/username.ts';
 import { recordAudit } from '../audit/audit.ts';
-import { createPool, withTransaction } from '../db/pool.ts';
+import { withTransaction } from '../db/pool.ts';
 import { t } from '../i18n/index.ts';
+import { runAccountCommand } from './account-command.ts';
 
 const BOOTSTRAP_LOCK_ID = 4711;
 
@@ -41,75 +42,14 @@ export async function bootstrapAdministrator(
   });
 }
 
-function isPostgresErrorCode(error: unknown): error is { code: string } {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    typeof error.code === 'string' &&
-    /^[0-9A-Z]{5}$/.test(error.code)
-  );
-}
-
-async function runCli(): Promise<void> {
-  const args = process.argv.slice(2);
-  if (args.length !== 1) {
-    process.stderr.write(`${t('cli.usage')}\n`);
-    process.exitCode = 2;
-    return;
-  }
-
-  const username = normalizeUsername(args[0] ?? '');
-  if (!isValidUsername(username)) {
-    process.stderr.write(`${t('cli.invalid_username')}\n`);
-    process.exitCode = 2;
-    return;
-  }
-
-  if (process.stdout.isTTY !== true) {
-    process.stderr.write(`${t('cli.interactive_only')}\n`);
-    process.exitCode = 1;
-    return;
-  }
-
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    process.stderr.write(`${t('cli.database_url_required')}\n`);
-    process.exitCode = 1;
-    return;
-  }
-
-  let pool: Pool | undefined;
-  try {
-    pool = createPool(databaseUrl);
-    const result = await bootstrapAdministrator(pool, username);
-    if (!result.ok) {
-      process.stderr.write(`${t('cli.administrator_exists')}\n`);
-      process.exitCode = 1;
-      return;
-    }
-    process.stdout.write(`${t('cli.created', { password: result.temporaryPassword })}\n`);
-  } catch (error) {
-    process.stderr.write(
-      `${isPostgresErrorCode(error)
-        ? t('cli.database_error_code', { code: error.code })
-        : t('cli.database_error')}\n`
-    );
-    process.exitCode = 1;
-  } finally {
-    try {
-      await pool?.end();
-    } catch (error) {
-      process.stderr.write(
-        `${isPostgresErrorCode(error)
-          ? t('cli.database_error_code', { code: error.code })
-          : t('cli.database_error')}\n`
-      );
-      process.exitCode = 1;
-    }
-  }
-}
-
 if (import.meta.main) {
-  await runCli();
+  await runAccountCommand({
+    usage: t('cli.usage'),
+    run: async (pool, username) => {
+      const result = await bootstrapAdministrator(pool, username);
+      return result.ok
+        ? { ok: true, message: t('cli.created', { password: result.temporaryPassword }) }
+        : { ok: false, message: t('cli.administrator_exists') };
+    }
+  });
 }

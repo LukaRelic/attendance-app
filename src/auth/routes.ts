@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import type { Config } from '../config.ts';
 import { findAccountById, findAccountByUsername } from '../accounts/repository.ts';
 import { normalizeUsername } from '../accounts/username.ts';
-import { recordAudit } from '../audit/audit.ts';
+import { recordAudit, recordRefusal } from '../audit/audit.ts';
 import { withTransaction } from '../db/pool.ts';
 import { t } from '../i18n/index.ts';
 import { render } from '../http/render.ts';
@@ -14,11 +14,14 @@ import {
   verifyPassword
 } from './passwords.ts';
 import type { PasswordProblem } from './passwords.ts';
+import { deviceCookieName, deviceCookieOptions, isKnownDevice, rememberDevice } from './devices.ts';
 import {
-  checkRateLimit,
-  clearUsernameFailures,
   deleteOldFailures,
-  recordLoginFailure
+  forgiveAttempt,
+  knownDeviceLimits,
+  passwordChangeLimits,
+  reserveAttempt,
+  unknownDeviceLimits
 } from './rate-limit.ts';
 import {
   cookieOptions,
@@ -78,13 +81,15 @@ const passwordSchema = {
 const passwordProblemMessages: Record<PasswordProblem, () => string> = {
   too_short: () => t('auth.password.errors.too_short'),
   too_long: () => t('auth.password.errors.too_long'),
-  equals_username: () => t('auth.password.errors.equals_username')
+  equals_username: () => t('auth.password.errors.equals_username'),
+  too_simple: () => t('auth.password.errors.too_simple')
 };
 
 export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptions): void {
   const { config, pool } = options;
   const sessionCookie = sessionCookieName(config);
   const csrfCookie = csrfCookieName(config);
+  const deviceCookie = deviceCookieName(config);
 
   function preLoginToken(request: FastifyRequest, reply: FastifyReply): string {
     const existing = request.cookies[csrfCookie];
@@ -125,16 +130,19 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
 
       const username = normalizeUsername(request.body.username);
       const password = request.body.password;
-      const address = request.ip;
+      const account = await findAccountByUsername(pool, username);
 
-      const limitedScope = await checkRateLimit(pool, username, address);
-      if (limitedScope) {
-        const account = await findAccountByUsername(pool, username);
-        await recordAudit(pool, {
+      const device = request.cookies[deviceCookie];
+      const attempt = await reserveAttempt(pool, account && device && await isKnownDevice(pool, device, account.id)
+        ? knownDeviceLimits(device, account.id)
+        : unknownDeviceLimits(username, request.ip));
+      if (attempt.limited) {
+        const scope = attempt.limited;
+        await withTransaction(pool, (client) => recordRefusal(client, {
           action: 'login.rate_limited',
           targetUserId: account?.id ?? null,
-          details: { scope: limitedScope }
-        });
+          details: { scope }
+        }));
         return renderLogin(request, reply, 429, t('auth.login.rate_limited'));
       }
 
@@ -142,12 +150,10 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
         reason: 'credentials' | 'temporary_password_invalid',
         targetUserId: string | null
       ) => {
-        await recordLoginFailure(pool, username, address);
         await recordAudit(pool, { action: 'login.failed', targetUserId, details: { reason } });
         return renderLogin(request, reply, 401, t('auth.login.failed'));
       };
 
-      const account = await findAccountByUsername(pool, username);
       if (!account) {
         await verifyAgainstDummy(password);
         return fail('credentials', null);
@@ -158,6 +164,13 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
 
       const plantedToken = request.cookies[sessionCookie];
       const result = await withTransaction(pool, async (client) => {
+        // Locks the account, so that a reset can't happen between here and the new
+        // session, and fails if one has happened since the password was checked.
+        const unchanged = await client.query(
+          'SELECT 1 FROM users WHERE id = $1 AND password_hash = $2 FOR UPDATE',
+          [account.id, account.passwordHash]
+        );
+        if (unchanged.rowCount !== 1) return 'credentials';
         if (account.mustChangePassword) {
           // One-time use and expiry, decided atomically with database time.
           const used = await client.query(
@@ -167,9 +180,9 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
              RETURNING id`,
             [account.id]
           );
-          if (used.rowCount !== 1) return null;
+          if (used.rowCount !== 1) return 'temporary_password_invalid';
         }
-        await clearUsernameFailures(client, username);
+        await forgiveAttempt(client, attempt.ids);
         if (plantedToken) await deleteSessionByToken(client, plantedToken);
         const created = await createSession(client, account.id, {
           forcedChange: account.mustChangePassword
@@ -180,11 +193,12 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
           targetUserId: account.id,
           details: { temporary: account.mustChangePassword }
         });
-        return created;
+        return { token: created.token, device: await rememberDevice(client, device, account.id) };
       });
-      if (!result) return fail('temporary_password_invalid', account.id);
+      if (typeof result === 'string') return fail(result, account.id);
 
       reply.setCookie(sessionCookie, result.token, cookieOptions(config));
+      reply.setCookie(deviceCookie, result.device, deviceCookieOptions(config));
       reply.clearCookie(csrfCookie, cookieOptions(config));
       return reply.redirect(account.mustChangePassword ? '/password' : '/', 303);
     }
@@ -226,8 +240,8 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
       attachValidation: true
     },
     async (request, reply) => {
-      const user = request.user;
-      if (!user) throw new Error('Access check let a request without a user through');
+      const { user, session } = request;
+      if (!user || !session) throw new Error('Access check let a request without a user through');
       if (request.validationError) {
         return renderPasswordForm(request, reply, 400, t('auth.password.errors.invalid_input'));
       }
@@ -239,9 +253,18 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
 
       if (!forced) {
         const current = request.body.current_password ?? '';
+        await deleteOldFailures(pool);
+        const attempt = await reserveAttempt(pool, passwordChangeLimits(user.id));
+        if (attempt.limited) {
+          await withTransaction(pool, (client) =>
+            recordRefusal(client, { action: 'password.rate_limited', actorUserId: user.id, targetUserId: user.id }));
+          return renderPasswordForm(request, reply, 429, t('auth.password.errors.rate_limited'));
+        }
         if (current.length === 0 || !await verifyPassword(account.passwordHash, current)) {
+          await recordAudit(pool, { action: 'password.change_failed', actorUserId: user.id, targetUserId: user.id });
           return renderPasswordForm(request, reply, 400, t('auth.password.errors.wrong_current'));
         }
+        await forgiveAttempt(pool, attempt.ids);
       }
 
       const problem = checkNewPassword(newPassword, account.username);
@@ -254,6 +277,10 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
 
       const passwordHash = await hashPassword(newPassword);
       const created = await withTransaction(pool, async (client) => {
+        // A reset in the meantime has ended this session, and its password must stay.
+        await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [account.id]);
+        const current = await client.query('SELECT 1 FROM sessions WHERE id_hash = $1', [session.idHash]);
+        if (current.rowCount !== 1) return null;
         await client.query(
           `UPDATE users SET password_hash = $2, must_change_password = false,
              temp_password_expires_at = NULL, temp_password_used_at = NULL, updated_at = now()
@@ -261,14 +288,18 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
           [account.id, passwordHash]
         );
         await deleteUserSessions(client, account.id);
-        const session = await createSession(client, account.id, { forcedChange: false });
+        const renewed = await createSession(client, account.id, { forcedChange: false });
         await recordAudit(client, {
           action: 'password.changed',
           actorUserId: account.id,
           targetUserId: account.id
         });
-        return session;
+        return renewed;
       });
+      if (!created) {
+        reply.clearCookie(sessionCookie, cookieOptions(config));
+        return reply.redirect('/login', 303);
+      }
 
       reply.setCookie(sessionCookie, created.token, cookieOptions(config));
       request.session = created.session;

@@ -7,7 +7,8 @@ export interface Config {
   nodeEnv: Environment;
   publicOrigin: string;
   cookieSecure: boolean;
-  trustProxy: boolean;
+  /** How many proxies in front of the app add to X-Forwarded-For, or false. */
+  trustProxy: number | false;
 }
 
 function readBoolean(env: NodeJS.ProcessEnv, name: string, fallback: boolean): boolean {
@@ -16,6 +17,14 @@ function readBoolean(env: NodeJS.ProcessEnv, name: string, fallback: boolean): b
   if (value === 'true') return true;
   if (value === 'false') return false;
   throw new Error(`${name} must be true or false`);
+}
+
+/** A plain "true" would believe any address that a visitor puts into the header. */
+function readProxyCount(env: NodeJS.ProcessEnv): number | false {
+  const value = env.TRUST_PROXY ?? 'false';
+  if (value === 'false') return false;
+  if (/^[1-5]$/.test(value)) return Number(value);
+  throw new Error('TRUST_PROXY must be false or the number of proxies, from 1 to 5');
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -58,6 +67,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     nodeEnv,
     publicOrigin,
     cookieSecure: readBoolean(env, 'COOKIE_SECURE', nodeEnv === 'production'),
-    trustProxy: readBoolean(env, 'TRUST_PROXY', false)
+    trustProxy: readProxyCount(env)
   };
 }

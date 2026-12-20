@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { Pool } from 'pg';
-import { recordAudit } from '../audit/audit.ts';
+import { recordAudit, recordRefusal } from '../audit/audit.ts';
 import { withTransaction } from '../db/pool.ts';
 import { render } from '../http/render.ts';
 import { t } from '../i18n/index.ts';
@@ -208,7 +208,7 @@ export function registerAccountRoutes(app: FastifyInstance, options: AccountRout
         const target = await findAccountById(client, targetId);
         if (!target) return { kind: 'not_found' } as const;
         if (!canResetPassword(user.role, user.id, target)) {
-          await recordAudit(client, {
+          await recordRefusal(client, {
             action: 'access.denied',
             actorUserId: user.id,
             targetUserId: target.id,

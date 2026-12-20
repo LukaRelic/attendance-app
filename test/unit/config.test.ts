@@ -73,3 +73,12 @@ void test('rejects invalid environment values without including them in errors',
     }
   );
 });
+
+void test('TRUST_PROXY takes the number of proxies and refuses to trust every address', () => {
+  const load = (value: string) => loadConfig({
+    DATABASE_URL: 'postgres://example.invalid/attendance', NODE_ENV: 'test', TRUST_PROXY: value
+  }).trustProxy;
+  assert.equal(load('false'), false);
+  assert.equal(load('1'), 1);
+  for (const value of ['true', '0', '10', '']) assert.throws(() => load(value), /TRUST_PROXY/);
+});

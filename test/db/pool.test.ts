@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTestDatabase } from '../helpers/db.ts';
-import { withTransaction } from '../../src/db/pool.ts';
+import { createPool, withTransaction } from '../../src/db/pool.ts';
 
 void test('withTransaction commits successful work and rolls back thrown work', async (context) => {
   const database = await createTestDatabase();
@@ -41,4 +41,19 @@ void test('each test database uses an isolated schema', async (context) => {
   assert.match(firstSchema.rows[0]?.schema ?? '', /^t_[a-f0-9]+$/);
   assert.match(secondSchema.rows[0]?.schema ?? '', /^t_[a-f0-9]+$/);
   assert.notEqual(firstSchema.rows[0]?.schema, secondSchema.rows[0]?.schema);
+});
+
+void test('losing an idle connection does not end the process', async (context) => {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error('DATABASE_URL is required for database tests');
+  let lost = (): void => {};
+  const noticed = new Promise<void>((resolve) => { lost = resolve; });
+  const pool = createPool(databaseUrl, () => lost());
+  const other = createPool(databaseUrl);
+  context.after(async () => { await Promise.all([pool.end(), other.end()]); });
+
+  const { rows } = await pool.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+  await other.query('SELECT pg_terminate_backend($1)', [rows[0]?.pid]);
+  await noticed;
+  assert.equal((await pool.query('SELECT 1')).rowCount, 1);
 });
