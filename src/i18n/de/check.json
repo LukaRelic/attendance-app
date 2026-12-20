@@ -1,0 +1,56 @@
+{
+  "room": {
+    "title": "Anwesenheitskontrolle: {room}",
+    "heading": "Zimmer {room}",
+    "date": "Kontrolle vom {date}",
+    "open": "offen bis 06:00",
+    "closed": "abgeschlossen",
+    "previous": "Vorheriges Zimmer: {room}",
+    "next": "Nächstes Zimmer: {room}",
+    "rooms_nav": "Zimmer",
+    "residents": "Bewohnerinnen und Bewohner",
+    "empty": "In diesem Zimmer wohnt niemand.",
+    "resident_name": "{familyName}, {firstName}",
+    "marked_by": "{username}, {time}",
+    "done": "Zimmer {room} ist vollständig.",
+    "done_link": "Zurück zu Zimmer {room}"
+  },
+  "states": {
+    "present": "Anwesend",
+    "absent": "Abwesend",
+    "unchecked": "Noch nicht kontrolliert"
+  },
+  "states_inline": {
+    "present": "anwesend",
+    "absent": "abwesend"
+  },
+  "actions": {
+    "present": "Anwesend",
+    "absent": "Abwesend",
+    "change_to_present": "Ändern zu Anwesend",
+    "change_to_absent": "Ändern zu Abwesend",
+    "reason_label": "Grund der Änderung",
+    "reason_placeholder": "Grund wählen"
+  },
+  "reasons": {
+    "mistap": "falsch angetippt",
+    "returned_later": "später zurückgekommen",
+    "other": "sonstiges"
+  },
+  "conflict": {
+    "title": "Eintrag wurde geändert",
+    "saved_by": "Bereits von {username} um {time} als {state} erfasst. Bitte prüfen Sie den aktuellen Stand.",
+    "changed": "Der Eintrag wurde inzwischen geändert. Bitte prüfen Sie den aktuellen Stand."
+  },
+  "closed": {
+    "title": "Kontrolle abgeschlossen",
+    "message": "Diese Kontrolle ist abgeschlossen. Einträge können nicht mehr geändert werden."
+  },
+  "errors": {
+    "invalid_title": "Ungültige Eingabe",
+    "invalid_input": "Die Eingabe ist ungültig. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
+    "reason_required": "Bitte wählen Sie einen Grund für die Änderung aus der Liste.",
+    "not_found_title": "Nicht gefunden",
+    "not_found": "Diese Seite gibt es nicht."
+  }
+}

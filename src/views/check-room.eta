@@ -1,0 +1,68 @@
+<% layout('layout') %>
+<% if (it.notice) { %>
+<p class="notice" role="alert"><%= it.notice %></p>
+<% } %>
+<% if (it.done) { %>
+<p class="notice notice-done"><%= it.done.message %> <a href="<%= it.done.url %>"><%= it.done.link %></a></p>
+<% } %>
+<h1><%= it.heading %></h1>
+<p class="check-status"><%= it.dateLine %> · <%= it.statusLabel %></p>
+<nav class="room-nav" aria-label="<%= it.roomsNavLabel %>">
+<% if (it.previous) { %>
+  <a class="room-previous" href="<%= it.previous.url %>"><%= it.previous.label %></a>
+<% } %>
+<% if (it.next) { %>
+  <a class="room-next" href="<%= it.next.url %>"><%= it.next.label %></a>
+<% } %>
+</nav>
+<% if (it.residents.length === 0) { %>
+<p class="room-empty"><%= it.emptyLabel %></p>
+<% } else { %>
+<ul class="resident-list" aria-label="<%= it.residentsLabel %>">
+<% for (const resident of it.residents) { %>
+  <li class="resident" id="resident-<%= resident.id %>">
+    <p class="resident-name"><%= resident.name %></p>
+<% if (resident.mark) { %>
+    <p class="resident-state resident-state-<%= resident.mark.state %>"><%= resident.mark.stateLabel %> <span class="marked-by"><%= resident.mark.markedBy %></span></p>
+<% } else { %>
+    <p class="resident-state resident-state-unchecked"><%= resident.uncheckedLabel %></p>
+<% } %>
+<% if (resident.notice) { %>
+    <p class="notice" role="alert"><%= resident.notice %></p>
+<% } %>
+<% if (it.open) { %>
+<% if (!resident.mark) { %>
+    <div class="mark-actions">
+      <form class="mark-form" method="post" action="<%= it.actionUrl(resident.id) %>">
+        <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+        <input type="hidden" name="state" value="present">
+        <input type="hidden" name="version" value="0">
+        <button class="mark-button" type="submit"><%= it.presentLabel %></button>
+      </form>
+      <form class="mark-form" method="post" action="<%= it.actionUrl(resident.id) %>">
+        <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+        <input type="hidden" name="state" value="absent">
+        <input type="hidden" name="version" value="0">
+        <button class="mark-button" type="submit"><%= it.absentLabel %></button>
+      </form>
+    </div>
+<% } else { %>
+    <form class="mark-form change-form" method="post" action="<%= it.actionUrl(resident.id) %>">
+      <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+      <input type="hidden" name="state" value="<%= resident.changeTo %>">
+      <input type="hidden" name="version" value="<%= resident.version %>">
+      <label for="reason-<%= resident.id %>"><%= it.reasonLabel %></label>
+      <select id="reason-<%= resident.id %>" name="reason" required>
+        <option value=""><%= it.reasonPlaceholder %></option>
+<% for (const reason of it.reasons) { %>
+        <option value="<%= reason.value %>"><%= reason.label %></option>
+<% } %>
+      </select>
+      <button class="mark-button" type="submit"><%= resident.changeLabel %></button>
+    </form>
+<% } %>
+<% } %>
+  </li>
+<% } %>
+</ul>
+<% } %>
