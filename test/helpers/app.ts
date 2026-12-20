@@ -22,6 +22,7 @@ export interface TestApp {
 
 export interface BuildTestAppOptions {
   registerRoutes?: (app: FastifyInstance) => void;
+  now?: () => Date;
   env?: Record<string, string>;
 }
 
@@ -46,6 +47,7 @@ export async function buildTestApp(options: BuildTestAppOptions = {}): Promise<T
       config,
       pool: database.pool,
       logStream,
+      ...(options.now ? { now: options.now } : {}),
       ...(options.registerRoutes ? { registerRoutes: options.registerRoutes } : {})
     });
     await app.ready();
