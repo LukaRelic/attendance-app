@@ -86,11 +86,12 @@ void test('account pages', async (t) => {
     assert.equal(page.statusCode, 200);
     assert.match(page.body, /<form method="post" action="\/accounts">/);
     assert.match(page.body, /name="username"/);
-    assert.match(page.body, /<option value="resident">/);
+    assert.doesNotMatch(page.body, /<option value="resident"/);
+    assert.match(page.body, /href="\/residents\/new"/);
   });
 
-  await t.test('an administrator creates an account of each role and sees its temporary password once', async () => {
-    for (const role of ['administrator', 'educator', 'resident'] as const) {
+  await t.test('an administrator creates a staff account and sees its temporary password once', async () => {
+    for (const role of ['administrator', 'educator'] as const) {
       const username = `neu.${role}`;
       const response = await postForm(app, '/accounts', adminSession.cookies, {
         username: username.toUpperCase(),
@@ -136,19 +137,32 @@ void test('account pages', async (t) => {
     }
   });
 
+  await t.test('a resident account is refused, so every resident has a room', async () => {
+    const usersBefore = await userCount(testApp);
+    const response = await postForm(app, '/accounts', adminSession.cookies, {
+      username: 'neu.bewohner',
+      role: 'resident',
+      _csrf: adminSession.csrfToken
+    });
+    assert.equal(response.statusCode, 400);
+    assert.match(response.body, /Bewohnerkonto anlegen/);
+    assert.doesNotMatch(response.body, /temporary-password/);
+    assert.equal(await userCount(testApp), usersBefore);
+  });
+
   await t.test('invalid, taken and unknown-role input gets 400 and creates nothing', async () => {
     await createUser(pool, { username: 'mia.muster', role: 'resident' });
     const cases: Record<string, string>[] = [
-      { username: 'a b', role: 'resident' },
-      { username: 'x'.repeat(33), role: 'resident' },
-      { username: 'ab', role: 'resident' },
-      { username: "o'neil; drop table users", role: 'resident' },
-      { username: 'Mia.Muster', role: 'resident' },
+      { username: 'a b', role: 'educator' },
+      { username: 'x'.repeat(33), role: 'educator' },
+      { username: 'ab', role: 'educator' },
+      { username: "o'neil; drop table users", role: 'educator' },
+      { username: 'Mia.Muster', role: 'educator' },
       { username: 'neu.unbekannt', role: 'superuser' },
       { username: 'neu.ohnerolle', role: '' },
       { username: 'neu.ohnefeld' },
-      { role: 'resident' },
-      { username: 'x'.repeat(65), role: 'resident' }
+      { role: 'educator' },
+      { username: 'x'.repeat(65), role: 'educator' }
     ];
     for (const fields of cases) {
       const usersBefore = await userCount(testApp);
@@ -179,7 +193,6 @@ void test('account pages', async (t) => {
     const educatorList = await get(app, '/accounts', educatorSession.cookies);
     assert.equal(educatorList.statusCode, 200);
     assert.ok(educatorList.body.includes('<td>bew.berta</td>'));
-    assert.ok(educatorList.body.includes('<td>neu.resident</td>'));
     assert.ok(educatorList.body.includes(`/accounts/${resident.id}/password-reset`));
     for (const name of ['admin.anna', 'erz.emil', 'neu.administrator', 'neu.educator']) {
       assert.ok(!educatorList.body.includes(name), name);

@@ -33,8 +33,11 @@
       "invalid_input": "Die Angaben sind ungültig. Bitte füllen Sie das Formular erneut aus.",
       "invalid_username": "Der Benutzername ist ungültig. Erlaubt sind 3 bis 32 Zeichen: Kleinbuchstaben a bis z, Ziffern, Punkt, Bindestrich und Unterstrich.",
       "username_taken": "Dieser Benutzername ist bereits vergeben. Es wurde kein Konto angelegt.",
-      "invalid_role": "Bitte wählen Sie eine gültige Rolle. Es wurde kein Konto angelegt."
-    }
+      "invalid_role": "Bitte wählen Sie eine gültige Rolle. Es wurde kein Konto angelegt.",
+      "resident_role": "Konten für Bewohner/innen legen Sie bitte mit dem Formular „Bewohnerkonto anlegen“ an. Es wurde kein Konto angelegt."
+    },
+    "resident_hint": "Konten für Bewohner/innen werden zusammen mit ihrem Zimmer angelegt, damit sie in der Anwesenheitskontrolle erscheinen.",
+    "resident_link": "Bewohnerkonto anlegen"
   },
   "created": {
     "title": "Konto angelegt",
