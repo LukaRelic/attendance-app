@@ -64,7 +64,7 @@ void test('the application log contains no usernames, passwords, cookies or toke
   secrets.add(newUsername);
   const created = await postForm(app, '/accounts', adminSession.cookies, {
     username: newUsername,
-    role: 'resident',
+    role: 'educator',
     _csrf: adminSession.csrfToken
   });
   assert.equal(created.statusCode, 200);

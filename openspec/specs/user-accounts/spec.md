@@ -32,11 +32,15 @@ Usernames SHALL be 3 to 32 characters from lowercase letters a to z, digits, dot
 - **THEN** the server refuses the request with a validation error
 
 ### Requirement: Administrators create accounts
-Only administrators SHALL create accounts, of any role. There SHALL be no self-registration. A new account SHALL get a temporary password that is shown once to the creating administrator.
+Only administrators SHALL create accounts. The account form SHALL create administrator and educator accounts; resident accounts SHALL be created only together with their resident record and room, so that every resident appears in the check. There SHALL be no self-registration. A new account SHALL get a temporary password that is shown once to the creating administrator.
 
-#### Scenario: Administrator creates a resident
-- **WHEN** an administrator submits a valid username with the role resident
+#### Scenario: Administrator creates an educator
+- **WHEN** an administrator submits a valid username with the role educator
 - **THEN** the account exists, the response shows its temporary password once, and the response is marked not to be cached
+
+#### Scenario: Resident role refused on the account form
+- **WHEN** an administrator submits the account form with the role resident
+- **THEN** the server refuses it with a German message pointing to the resident form, and creates no account
 
 #### Scenario: Educator cannot create accounts
 - **WHEN** an educator or a resident submits the account form
