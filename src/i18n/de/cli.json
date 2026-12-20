@@ -1,0 +1,10 @@
+{
+  "usage": "Verwendung: npm run create-admin -- <Benutzername>",
+  "invalid_username": "Ungültiger Benutzername.",
+  "interactive_only": "Dieser Befehl muss in einem interaktiven Terminal ausgeführt werden.",
+  "database_url_required": "Die Umgebungsvariable DATABASE_URL ist nicht gesetzt.",
+  "administrator_exists": "Es existiert bereits ein Administratorkonto.",
+  "created": "Administratorkonto erstellt. Temporäres Passwort (nur einmal angezeigt): {password}",
+  "database_error": "Das Administratorkonto konnte nicht erstellt werden.",
+  "database_error_code": "Das Administratorkonto konnte nicht erstellt werden (Datenbankfehler {code})."
+}
