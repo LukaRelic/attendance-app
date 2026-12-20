@@ -268,6 +268,18 @@ void test('login, logout and session lifetime', async (t) => {
     assert.equal(cookie.path, '/');
     assert.equal(cookie.domain, undefined);
   });
+
+  await t.test('the login helper works with secure cookies', async (sub) => {
+    const secureApp = await buildTestApp({ env: { COOKIE_SECURE: 'true' } });
+    sub.after(() => secureApp.close());
+    const user = await createUser(secureApp.pool, { username: 'jona.sicher', role: 'resident' });
+
+    const session = await login(secureApp.app, user.username, user.password);
+    assert.equal(session.location, '/');
+    assert.equal(session.cookies['__Host-session'], session.sessionToken);
+    assert.equal(session.cookies.session, undefined);
+    assert.ok(session.csrfToken);
+  });
 });
 
 void test('rate limits on failed logins', async (t) => {

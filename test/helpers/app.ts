@@ -145,7 +145,7 @@ export function postLogin(
 export interface LoggedIn {
   /** All cookies the browser holds after login, for the `cookie` header. */
   cookies: Record<string, string>;
-  /** The value of the session cookie. */
+  /** The value of the session cookie (`session`, or `__Host-session` with secure cookies). */
   sessionToken: string;
   /** The session's CSRF token, for `_csrf` in POST bodies. */
   csrfToken: string;
@@ -166,8 +166,10 @@ export async function login(
     _csrf: start.csrfToken
   });
   if (response.statusCode !== 303) throw new Error(`Login answered ${response.statusCode}`);
-  const cookies = { ...start.cookies, ...responseCookies(response) };
-  const sessionToken = cookies.session;
+  const issued = responseCookies(response);
+  const cookies = { ...start.cookies, ...issued };
+  // COOKIE_SECURE=true names the cookie `__Host-session`, otherwise it is `session`.
+  const sessionToken = issued['__Host-session'] || issued.session;
   if (!sessionToken) throw new Error('Login set no session cookie');
   const page = await app.inject({
     method: 'GET',
