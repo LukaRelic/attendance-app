@@ -1,11 +1,9 @@
+import { normalizeWhitespace } from '../text/normalize-whitespace.ts';
+
 export const NAME_MAX_LENGTH = 60;
 
 export function normalizeName(input: string): string {
-  const normalized = input.normalize('NFC')
-    .replace(/^\s+|\s+$/gu, (whitespace) => /\p{C}/u.test(whitespace) ? whitespace : '');
-  return normalized.replace(/\s+/gu, (whitespace) =>
-    /\p{C}/u.test(whitespace) ? whitespace : ' '
-  );
+  return normalizeWhitespace(input.normalize('NFC'));
 }
 
 export function isValidName(normalized: string): boolean {
