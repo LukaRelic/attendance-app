@@ -1,0 +1,186 @@
+# attendance-check Specification
+
+## Purpose
+
+Defines the daily 8 p.m. check in which educators go through the rooms and mark each resident present or absent: which check is open, how marks are saved and corrected, how simultaneous taps are handled, and what the overview shows.
+
+## Requirements
+
+### Requirement: One check per date with a fixed closing time
+There SHALL be one check per calendar date. The check for a date SHALL be open from 06:00 on that date until 06:00 the next morning, in the time zone `Europe/Vienna`, also across daylight saving time changes. The server SHALL decide this from its own clock, never from the request.
+
+#### Scenario: Current check after midnight
+- **WHEN** an educator opens the check at 00:30 Vienna time on 15 March
+- **THEN** the open check is the one for 14 March
+
+#### Scenario: Next check from 06:00
+- **WHEN** an educator opens the check at 06:00 Vienna time on 15 March
+- **THEN** the open check is the one for 15 March, with every resident not yet checked
+
+#### Scenario: Spring daylight saving change
+- **WHEN** the clocks move from 02:00 to 03:00 on the night after the check for 27 March 2027, and a mark for that check arrives at 05:59 Vienna time (03:59 UTC)
+- **THEN** it is accepted, and the same mark at 06:00 Vienna time (04:00 UTC) is refused as closed
+
+#### Scenario: Autumn daylight saving change
+- **WHEN** the clocks move from 03:00 back to 02:00 on the night after the check for 30 October 2027, and a mark for that check arrives at 05:59 Vienna time (04:59 UTC)
+- **THEN** it is accepted, and the same mark at 06:00 Vienna time (05:00 UTC) is refused as closed
+
+### Requirement: Educators see the open check and the last closed one
+Educators SHALL see the open check and the check that closed most recently, which is read-only and shows no forms. Any other date SHALL answer 404. The pages SHALL say which date they show and whether it is open.
+
+#### Scenario: Last night's check in the morning
+- **WHEN** an educator opens the check for 14 March at 07:00 on 15 March
+- **THEN** the page shows the saved marks for 14 March, says the check is closed, and has no buttons to mark or correct
+
+#### Scenario: Older check not shown
+- **WHEN** an educator requests the check for 13 March at 07:00 on 15 March
+- **THEN** the server responds with 404
+
+### Requirement: Three states
+Each resident SHALL have exactly one of three states in a check: present, absent or not yet checked. A resident without a mark SHALL be not yet checked. A mark SHALL always be set by an educator and SHALL show that educator's username and the time in Vienna time. No mark SHALL go back to not yet checked.
+
+#### Scenario: Mark shows who and when
+- **WHEN** educator `erik.betreuer` marks a resident present at 20:04 Vienna time
+- **THEN** the room page shows the resident as present, with `erik.betreuer` and `20:04`
+
+#### Scenario: No way back to not yet checked
+- **WHEN** an educator sends a mark with the state "not yet checked" or any other unknown state
+- **THEN** the server refuses it with 400 and the mark is unchanged
+
+### Requirement: Rooms checked in order of position number
+The check SHALL show one room per page, in order of the rooms' position numbers, with links to the previous and the next room and to the overview. Each page SHALL list the room's current residents by family name and first name.
+
+#### Scenario: Next room
+- **WHEN** an educator on the room with position number 3 follows the link to the next room, and there is no room with position number 4
+- **THEN** the page for the room with the next higher position number opens
+
+#### Scenario: Empty room
+- **WHEN** an educator opens a room without residents
+- **THEN** the page says the room has no residents and offers the link to the next room
+
+### Requirement: One tap per resident without JavaScript
+Each resident not yet checked SHALL have a Present and an Absent button, each a plain HTML form post. There SHALL be no button that marks a whole room. After a successful tap, the server SHALL redirect back to the same room page at that resident, which shows what the server saved.
+
+#### Scenario: Tap saves and reloads
+- **WHEN** an educator taps Present for a resident not yet checked
+- **THEN** the server saves the mark, answers with a redirect to the room page at that resident, and the page shows the resident as present with the educator and time
+
+#### Scenario: Works without scripts
+- **WHEN** the room page is loaded
+- **THEN** it contains no script, and every button is part of a form that posts to the server
+
+### Requirement: Moving on when a room is complete
+When a tap saves the first mark for the last unchecked resident of a room, the server SHALL redirect to the next room by position number that still has unchecked residents, or to the overview if there is none. The page SHALL say that the previous room is complete and link back to it.
+
+#### Scenario: Last resident of a room
+- **WHEN** an educator marks the last unchecked resident of the room with position number 3, room 4 has no residents, room 5 is complete and room 6 has an unchecked resident
+- **THEN** the server redirects to the page of room 6, which says that the room with position number 3 is complete and links back to it
+
+#### Scenario: Last resident of the whole check
+- **WHEN** an educator marks the last unchecked resident of the whole check
+- **THEN** the server redirects to the overview, which says that the room is complete and shows every room as fully checked
+
+### Requirement: Staying in the room otherwise
+A correction, a repeated tap, or a tap while other residents of the room are still unchecked SHALL redirect back to the same room.
+
+#### Scenario: Correction stays in the room
+- **WHEN** an educator corrects a mark in a room where every resident is marked
+- **THEN** the server redirects back to that room
+
+### Requirement: Simultaneous taps refused with the current state
+Each tap SHALL carry the version of the mark that the educator saw. If the saved mark has changed since then, the server SHALL refuse the tap with 409, change nothing, and show the current state, the educator who set it and the time.
+
+#### Scenario: Two educators mark the same resident at once
+- **WHEN** two educators who both saw a resident as not yet checked tap Present and Absent at the same moment
+- **THEN** exactly one tap is saved, the other gets 409 with a page showing the saved state, who set it and when, and the database holds one mark
+
+#### Scenario: Stale page
+- **WHEN** an educator taps on a page loaded before another educator changed the mark
+- **THEN** the server responds with 409, the mark keeps the other educator's state, and the page shows that state
+
+### Requirement: Repeating the saved state changes nothing
+A tap for the state that is already saved SHALL change nothing, whatever version it carries, and SHALL redirect back to the room page like a successful tap.
+
+#### Scenario: Double tap
+- **WHEN** an educator taps Present twice for the same resident
+- **THEN** the mark keeps the time and educator of the first tap, its version is unchanged, and no audit entry is written
+
+### Requirement: Corrections need a reason
+Changing a saved mark to the other state SHALL be a correction. It SHALL need a reason from a fixed list: "falsch angetippt", "später zurückgekommen" or "sonstiges", with no free text. A correction without a valid reason SHALL be refused with 400. Any educator SHALL be able to correct any mark while the check is open.
+
+#### Scenario: Correction with a reason
+- **WHEN** educator B changes a resident marked absent by educator A to present with the reason "später zurückgekommen"
+- **THEN** the resident shows as present with educator B and the time, and the version increases
+
+#### Scenario: Correction without a reason
+- **WHEN** an educator changes a saved mark to the other state without a reason, or with a reason that is not in the list
+- **THEN** the server responds with 400 and the mark is unchanged
+
+#### Scenario: Free text ignored
+- **WHEN** a correction request carries an extra text field
+- **THEN** the text is not stored anywhere
+
+### Requirement: Corrections recorded in the audit log
+Every correction SHALL write an audit entry in the same transaction, with the correcting educator, the time, the resident's internal ID, the check date, the old state, the new state, the reason code and the educator who set the old state. First marks SHALL NOT be audited; the mark itself records who set it and when.
+
+#### Scenario: Correction entry
+- **WHEN** an educator corrects a mark from absent to present
+- **THEN** one `attendance.corrected` entry holds the educator's account ID as actor, the resident's account ID as target, and details with the resident ID, the date, `absent`, `present`, the reason code and the previous educator's account ID, and no names
+
+### Requirement: Closed checks are read-only
+After the check closes, the server SHALL refuse every mark and correction for it with 409, change nothing, and show the saved state read-only. This SHALL hold for pages that were loaded while the check was open.
+
+#### Scenario: Correction refused after 06:00
+- **WHEN** an educator loaded the room page at 05:58 and sends a correction at 06:00 Vienna time
+- **THEN** the server responds with 409, says the check is closed, shows the saved state, and the mark and audit log are unchanged
+
+#### Scenario: Check crossing midnight
+- **WHEN** an educator marks half of the residents at 23:50 and the rest at 00:10 Vienna time
+- **THEN** all marks belong to the same date's check, and the overview at 00:15 shows every room as fully checked
+
+### Requirement: Overview of the check
+The overview SHALL list the rooms in order of position number and show for each whether it is fully checked, meaning every current resident has a mark. It SHALL list the residents who are not yet checked and those who are absent, with their room, and counts of present, absent and not yet checked residents.
+
+#### Scenario: Partly checked
+- **WHEN** a room has three residents, two marked present and one not yet checked, and another room has every resident marked
+- **THEN** the overview shows the first room as not fully checked with the unchecked resident listed, and the second as fully checked
+
+#### Scenario: Absent residents listed
+- **WHEN** a resident is marked absent
+- **THEN** the overview lists them as absent with their room
+
+### Requirement: Check only for educators
+Every check route, including the overview, SHALL be open to educators only. Residents and administrators SHALL get 403, nothing SHALL change, and the refusal SHALL be recorded as refused access.
+
+#### Scenario: Resident opens the overview
+- **WHEN** a resident requests the overview, a room page or posts a mark
+- **THEN** the server responds with 403, shows no names and changes nothing
+
+#### Scenario: Administrator posts a mark
+- **WHEN** an administrator posts a mark for a resident
+- **THEN** the server responds with 403 and no mark is saved
+
+### Requirement: Resident and check taken from the server
+The server SHALL load the resident from the database by internal ID and redirect to the resident's current room. A resident ID that does not exist SHALL answer 404. Room, state labels, educator and time SHALL never be taken from the request.
+
+#### Scenario: Unknown resident
+- **WHEN** an educator posts a mark for a resident ID that does not exist
+- **THEN** the server responds with 404 and nothing is saved
+
+#### Scenario: Forged educator field
+- **WHEN** a mark request carries a field naming another educator or a time
+- **THEN** the mark records the logged-in educator and the server's time
+
+### Requirement: Usable on a phone and a tablet
+The room page SHALL work without horizontal scrolling at 390 by 844 and 820 by 1180 CSS pixels, and each Present and Absent button SHALL be at least 44 by 44 CSS pixels.
+
+#### Scenario: Phone
+- **WHEN** an educator does the check in a browser 390 CSS pixels wide
+- **THEN** the page has no horizontal scrolling and every button is at least 44 by 44 CSS pixels
+
+### Requirement: Works with the expected number of residents
+The check and the overview SHALL work correctly with 200 residents in 100 rooms and 30 educators.
+
+#### Scenario: Full facility
+- **WHEN** 200 residents in 100 rooms are each marked by one of 30 educators
+- **THEN** the overview shows all 100 rooms as fully checked and the correct counts
