@@ -10,3 +10,21 @@ runs:
         cache: npm
     - run: npm ci
       shell: bash
+    # Tests and agents all use this database. It lives only as long as the job,
+    # and the password is invented.
+    - name: Start the test database
+      shell: bash
+      run: |
+        docker run --detach --name test-database --publish 127.0.0.1:5432:5432 \
+          --env POSTGRES_USER=app --env POSTGRES_PASSWORD=app --env POSTGRES_DB=app_test \
+          postgres:17
+        for _ in {1..60}; do
+          # Over TCP, as the server that runs during initialization listens only on a socket.
+          if docker exec test-database pg_isready --quiet --host 127.0.0.1 --username app --dbname app_test; then
+            echo "DATABASE_URL=postgres://app:app@127.0.0.1:5432/app_test" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          sleep 1
+        done
+        docker logs test-database
+        exit 1
