@@ -21,8 +21,9 @@ export interface AppOptions {
 }
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
+  const proxies = options.config.trustProxy;
   const app = Fastify({
-    trustProxy: options.config.trustProxy,
+    trustProxy: proxies !== false && ((_address: string, hop: number) => hop < proxies),
     logger: {
       ...(options.logStream ? { stream: options.logStream } : {}),
       serializers: {

@@ -19,7 +19,7 @@ docker run --name attendance-postgres \
   -e POSTGRES_USER \
   -e POSTGRES_PASSWORD \
   -e POSTGRES_DB=attendance \
-  -p 5432:5432 \
+  -p 127.0.0.1:5432:5432 \
   -d postgres:17
 ```
 
@@ -42,16 +42,15 @@ npm run create-admin -- <username>
 
 The temporary password is printed once. Change it at first login within 24 hours; it expires after that.
 
-If the first administrator's temporary password expires before it is used, an operator with database access can remove that unused account and run the command again:
+If an administrator can no longer log in (a forgotten password, or a temporary password that expired), run this on the server, also by hand in an interactive terminal:
 
-```sql
-DELETE FROM users
-WHERE role = 'administrator'
-  AND must_change_password
-  AND temp_password_used_at IS NULL;
+```sh
+npm run recover-admin -- <username>
 ```
 
-The existing audit entries remain.
+It works only for administrator accounts. It prints a new temporary password once, ends that account's sessions and records `password.reset` with the actor `cli:recover-admin` in the audit log.
+
+The tests include one in a real browser. It uses an installed Google Chrome, or Microsoft Edge if Chrome is missing, and downloads nothing.
 
 Start the application with:
 
@@ -59,7 +58,7 @@ Start the application with:
 npm start
 ```
 
-The server listens on `127.0.0.1:3000` by default. Configuration defaults to `http://localhost:3000` for `PUBLIC_ORIGIN` outside production.
+The server listens on `127.0.0.1:3000` by default. Behind a reverse proxy, set `TRUST_PROXY` to the number of proxies in front of the app (usually `1`), so that login limits count the visitor's real address. Leave it `false` without a proxy. Configuration defaults to `http://localhost:3000` for `PUBLIC_ORIGIN` outside production.
 
 - [docs/requirements.md](docs/requirements.md): what it must do, in which stages, and what is still open
 - [CLAUDE.md](CLAUDE.md): the rules for every agent

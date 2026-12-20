@@ -86,7 +86,6 @@ void test('refused account operations', async (t) => {
     const stateBefore = await accountState(testApp, targetId);
     const sessionsBefore = await sessionHashes(testApp, targetId);
     const resetsBefore = await auditCount(testApp, 'password.reset');
-    const deniedBefore = await auditCount(testApp, 'access.denied');
 
     const response = await postForm(app, `/accounts/${targetId}/password-reset`, session.cookies, {
       _csrf: session.csrfToken,
@@ -99,11 +98,14 @@ void test('refused account operations', async (t) => {
     assert.deepEqual(await accountState(testApp, targetId), stateBefore);
     assert.deepEqual(await sessionHashes(testApp, targetId), sessionsBefore);
     assert.equal(await auditCount(testApp, 'password.reset'), resetsBefore);
-    assert.equal(await auditCount(testApp, 'access.denied'), deniedBefore + 1);
-    const denied = await lastDenied(testApp);
-    assert.equal(denied?.actor_user_id, actorId);
-    assert.equal(denied?.details.method, 'POST');
-    assert.equal(denied?.details.route, '/accounts/:id/password-reset');
+    // Recorded once, however often it is tried. Residents are refused before the target is known.
+    const denied = await testApp.pool.query(
+      `SELECT 1 FROM audit_log WHERE action = 'access.denied' AND actor_user_id = $1
+         AND (target_user_id = $2 OR target_user_id IS NULL)
+         AND details @> '{"method": "POST", "route": "/accounts/:id/password-reset"}'`,
+      [actorId, targetId]
+    );
+    assert.equal(denied.rowCount, 1);
   }
 
   await t.test('an educator resetting an educator gets 403 and changes nothing', async () => {

@@ -39,3 +39,12 @@ void test('checkNewPassword enforces code-point length and username inequality',
   assert.equal(checkNewPassword('Resident.User', 'resident.user'), 'equals_username');
   assert.equal(checkNewPassword('a valid new password', 'mia.muster'), null);
 });
+
+void test('checkNewPassword refuses what people try first', () => {
+  for (const password of ['123456789012', '098765432109', 'aaaaaaaaaaaa', 'Passwort2026!', 'password123456', 'qwertzuiopas', 'PasswortPasswort1']) {
+    assert.equal(checkNewPassword(password, 'mia.muster'), 'too_simple', password);
+  }
+  for (const password of ['vier Lampen im Garten', 'mein Passwort ist lang', '7391-5820-4466']) {
+    assert.equal(checkNewPassword(password, 'mia.muster'), null, password);
+  }
+});

@@ -3,7 +3,8 @@ import { loadConfig } from './config.ts';
 import { createPool } from './db/pool.ts';
 
 const config = loadConfig(process.env);
-const pool = createPool(config.databaseUrl);
+// Without the error, which can hold connection details.
+const pool = createPool(config.databaseUrl, () => app.log.error('An idle database connection was lost'));
 const app = await buildApp({ config, pool });
 app.addHook('onClose', async () => {
   await pool.end();

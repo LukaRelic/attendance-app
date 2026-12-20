@@ -54,7 +54,19 @@ Logging out SHALL end the session on the server and clear the cookie.
 - **THEN** the session identifier no longer grants access, even if sent again
 
 ### Requirement: Rate limits on login
-The server SHALL refuse login attempts without checking the password once there have been 10 failed attempts for one username, or 100 failed attempts from one IP address, within the last 15 minutes. Refusals SHALL use status 429 and a German message.
+The server SHALL refuse login attempts without checking the password once there have been 10 failed attempts for one username, or 100 failed attempts from one IP address, within the last 15 minutes. A browser that has logged in to that account before (a known device) SHALL instead have its own limit of 10 failed attempts in 15 minutes, so failures elsewhere don't lock it out. Each attempt SHALL be counted before its password is checked, so attempts sent at the same moment can't exceed a limit. Refusals SHALL use status 429 and a German message.
+
+The known-device cookie SHALL be HttpOnly, SameSite=Strict, random, and stored on the server only as a hash. It SHALL grant no access by itself and SHALL be forgotten after 90 days without a login. A device cookie that the server never issued SHALL be replaced.
+
+When the app runs behind reverse proxies, `TRUST_PROXY` SHALL give their number, and the address SHALL be taken from that many hops of `X-Forwarded-For`. The server SHALL refuse to start with `TRUST_PROXY=true`, which would trust any address a visitor sends.
+
+#### Scenario: Many attempts at once
+- **WHEN** 40 wrong passwords for one username arrive at the same moment
+- **THEN** at most 10 are checked and the others get 429
+
+#### Scenario: Known device keeps working
+- **WHEN** someone else has entered 10 wrong passwords for a username and the account's owner logs in with the right password from a browser that has logged in to that account before
+- **THEN** the login succeeds, while the same login from a new browser gets 429
 
 #### Scenario: Too many failures for one username
 - **WHEN** a username has had 10 failed logins in 15 minutes and an 11th attempt arrives with the correct password
@@ -86,20 +98,35 @@ After a login with a temporary password, the server SHALL allow only showing and
 - **WHEN** the user sets a valid new password
 - **THEN** the temporary password no longer works, the new one does, and the user can use the application normally
 
+#### Scenario: Reset during login
+- **WHEN** an account's password is reset after its old password was checked during a login, but before the session starts
+- **THEN** the login fails and no session starts
+
 ### Requirement: Changing one's own password
-A logged-in user SHALL be able to change their own password by giving the current one, except in the forced change. A new password SHALL have 12 to 128 characters and differ from the username. A change SHALL start a new session and end all other sessions of that user.
+A logged-in user SHALL be able to change their own password by giving the current one, except in the forced change. A new password SHALL have 12 to 128 characters, differ from the username and not be easy to guess: fewer than 5 different characters, a run along the keyboard, the alphabet or the digits, or only common words such as "passwort" with digits and symbols. This is a basic check, not a comparison with lists of leaked passwords. A change SHALL start a new session and end all other sessions of that user. After 10 wrong current passwords in 15 minutes, the server SHALL refuse further attempts by that user with 429 without checking. If the password was reset while the form was open, the change SHALL be refused and the user sent to the login page.
 
 #### Scenario: Wrong current password
 - **WHEN** a user changes their password and gives a wrong current password
 - **THEN** the password is unchanged and the form shows an error
 
+#### Scenario: Too many wrong current passwords
+- **WHEN** a user has given 10 wrong current passwords in 15 minutes and tries again with the right one
+- **THEN** the server responds with 429 and the password is unchanged
+
 #### Scenario: Weak password refused
-- **WHEN** a user chooses a new password of 11 characters, or one equal to their username
+- **WHEN** a user chooses a new password of 11 characters, one equal to their username, or `123456789012`
 - **THEN** the password is unchanged and the form shows the rule that was broken
 
 #### Scenario: Other sessions ended
 - **WHEN** a user logged in on two devices changes the password on one
 - **THEN** the other device's session stops working and the device that made the change stays logged in with a new session identifier
+
+### Requirement: Forms work in a real browser
+The tests SHALL include logging in, a forced password change, a password reset and logging out in a real browser, so that headers which only browsers send are tested.
+
+#### Scenario: Login in a browser
+- **WHEN** a browser fills in the login form with a correct username and password
+- **THEN** the user reaches the start page
 
 ### Requirement: CSRF protection
 Every request that changes state SHALL carry a valid CSRF token tied to the session, or before login to a separate cookie, and SHALL come from the application's own origin when the browser sends an Origin header. Other requests SHALL be refused with 403.
@@ -117,7 +144,7 @@ Every request that changes state SHALL carry a valid CSRF token tied to the sess
 - **THEN** the server responds with 403 and does not check the password
 
 ### Requirement: Security headers
-Every response SHALL set a Content-Security-Policy that allows no scripts and only same-origin styles and forms, forbid framing, set `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. Pages for logged-in users SHALL be marked `Cache-Control: no-store`.
+Every response SHALL set a Content-Security-Policy that allows no scripts and only same-origin styles and forms, forbid framing, set `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`. (`no-referrer` makes browsers send `Origin: null` with forms, which the CSRF check refuses.) Pages for logged-in users SHALL be marked `Cache-Control: no-store`.
 
 #### Scenario: Headers present
 - **WHEN** any page is requested

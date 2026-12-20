@@ -6,7 +6,7 @@ import { migrate } from '../../src/db/migrate.ts';
 import { createPool } from '../../src/db/pool.ts';
 import { createTestDatabase } from '../helpers/db.ts';
 
-void test('migrate applies the initial migration once', async (context) => {
+void test('migrate applies each migration once', async (context) => {
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error('DATABASE_URL is required for database tests');
 
@@ -26,12 +26,12 @@ void test('migrate applies the initial migration once', async (context) => {
     }
   });
 
-  assert.deepEqual(await migrate(pool), ['0001_initial']);
+  assert.deepEqual(await migrate(pool), ['0001_initial', '0002_login_protection']);
   assert.deepEqual(await migrate(pool), []);
   const migrations = await pool.query<{ version: string }>(
     'SELECT version FROM schema_migrations ORDER BY version'
   );
-  assert.deepEqual(migrations.rows.map((row) => row.version), ['0001_initial']);
+  assert.deepEqual(migrations.rows.map((row) => row.version), ['0001_initial', '0002_login_protection']);
 });
 
 void test('initial schema enforces checks and an append-only audit log', async (context) => {

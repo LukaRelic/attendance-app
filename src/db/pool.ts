@@ -3,8 +3,11 @@ import type { PoolClient } from 'pg';
 
 export type Queryable = Pick<Pool | PoolClient, 'query'>;
 
-export function createPool(databaseUrl: string): Pool {
-  return new Pool({ connectionString: databaseUrl });
+/** The pool replaces a lost idle connection. Without a listener, losing one would end the process. */
+export function createPool(databaseUrl: string, onConnectionLost: () => void = () => {}): Pool {
+  const pool = new Pool({ connectionString: databaseUrl });
+  pool.on('error', onConnectionLost);
+  return pool;
 }
 
 export async function withTransaction<T>(

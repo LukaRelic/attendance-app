@@ -1,9 +1,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import type { Config } from '../config.ts';
-import { recordAudit } from '../audit/audit.ts';
+import { recordRefusal } from '../audit/audit.ts';
 import { loadSession, sessionCookieName } from '../auth/sessions.ts';
 import type { SessionInfo, SessionUser } from '../auth/sessions.ts';
+import { withTransaction } from '../db/pool.ts';
 import { t } from '../i18n/index.ts';
 import { installCsrf } from './csrf.ts';
 import { render } from './render.ts';
@@ -95,11 +96,11 @@ export function installAccessControl(app: FastifyInstance, options: AccessOption
       // Unknown URLs have no rule; a logged-in user gets the 404 response.
       if (access !== undefined && !access.includes(user.role)) {
         if (pool) {
-          await recordAudit(pool, {
+          await withTransaction(pool, (client) => recordRefusal(client, {
             action: 'access.denied',
             actorUserId: user.id,
             details: { method: request.method, route: request.routeOptions.url ?? '' }
-          });
+          }));
         }
         return render(reply.code(403), 'error', {
           title: t('common.forbidden.title'),

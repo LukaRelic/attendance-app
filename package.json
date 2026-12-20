@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-concurrency=4 \"test/**/*.test.ts\"",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "recover-admin": "node src/cli/recover-admin.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
@@ -28,6 +29,7 @@
     "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
     "eslint": "^9.39.5",
+    "playwright-core": "^1.66.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.76.0"
   }

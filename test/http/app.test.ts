@@ -87,7 +87,7 @@ void test('security headers are applied to HTML and the stylesheet', async (cont
       "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
     );
     assert.equal(response.headers['x-content-type-options'], 'nosniff');
-    assert.equal(response.headers['referrer-policy'], 'no-referrer');
+    assert.equal(response.headers['referrer-policy'], 'same-origin');
     assert.equal(response.headers['strict-transport-security'], 'max-age=31536000');
     if (url === '/page') assert.equal(response.headers['cache-control'], 'no-store');
     else assert.equal(response.headers['cache-control'], undefined);

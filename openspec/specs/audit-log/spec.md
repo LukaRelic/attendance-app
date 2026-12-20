@@ -7,7 +7,7 @@ Keeps a tamper-resistant record of sensitive actions, such as account creation, 
 ## Requirements
 
 ### Requirement: Sensitive actions recorded
-The server SHALL write an audit entry, in the same database transaction as the action where there is one, for: the first-administrator command, account creation, password reset, password change, successful login, failed login, rate-limited login, logout and refused access.
+The server SHALL write an audit entry, in the same database transaction as the action where there is one, for: the first-administrator command, account creation, password reset, password change, wrong current password when changing it, rate-limited password change, successful login, failed login, rate-limited login, logout and refused access.
 
 #### Scenario: Reset recorded
 - **WHEN** an educator resets a resident's password
@@ -17,12 +17,23 @@ The server SHALL write an audit entry, in the same database transaction as the a
 - **WHEN** a password reset fails because the database write fails
 - **THEN** no `password.reset` entry exists for it
 
+### Requirement: Repeated refusals recorded once
+Refused access and rate-limited attempts SHALL be recorded at most once per 15 minutes for the same action, actor, target and details, also when many arrive at the same moment, so repeated requests can't fill the log, which can't be cleaned up.
+
+#### Scenario: Page refused 300 times
+- **WHEN** a resident opens a page for staff 300 times within 15 minutes
+- **THEN** each request gets 403 and there is one `access.denied` entry
+
 ### Requirement: First-administrator command recorded without the password
 The first-administrator command SHALL record only that an administrator was created, which account it was and that the command did it.
 
 #### Scenario: Bootstrap entry
 - **WHEN** the command creates the first administrator
 - **THEN** one audit entry has the action `account.bootstrapped`, no actor account, the actor label `cli:create-admin` and the new account's ID as target, and contains no password
+
+#### Scenario: Recovery entry
+- **WHEN** the recovery command gives an administrator a new temporary password
+- **THEN** one audit entry has the action `password.reset`, no actor account, the actor label `cli:recover-admin` and that account's ID as target, and contains no password
 
 ### Requirement: Entry contents
 An entry SHALL contain only a time, an action from a fixed list, the actor's account ID or a fixed actor label, the target's account ID where there is one, and a small set of non-personal details such as the target's role or the refused route.
