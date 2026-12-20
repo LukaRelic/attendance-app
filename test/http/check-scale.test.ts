@@ -26,14 +26,15 @@ function parseOverview(html: string): Overview {
   for (const match of html.matchAll(/<dt>([^<]+)<\/dt><dd>(\d+)<\/dd>/g)) {
     counts[match[1] ?? ''] = Number(match[2]);
   }
-  // Sections in page order: rooms, not yet checked, absent.
-  const [, roomsSection = '', uncheckedSection = '', absentSection = ''] = html.split('<h2>');
+  // Sections in page order: rooms, not yet checked, absent without and with a report.
+  const [, roomsSection = '', uncheckedSection = '', absentUnreportedSection = '', absentReportedSection = ''] =
+    html.split('<h2>');
   return {
     counts,
     rooms: [...roomsSection.matchAll(/<a href="[^"]+">Zimmer ([^<]+)<\/a> — ([^<]+)<\/li>/g)]
       .map((match) => ({ name: match[1] ?? '', status: (match[2] ?? '').trim() })),
     unchecked: listItems(uncheckedSection),
-    absent: listItems(absentSection)
+    absent: [...listItems(absentUnreportedSection), ...listItems(absentReportedSection)]
   };
 }
 
@@ -76,6 +77,12 @@ void test('30 educators check 200 residents in 100 rooms', async (t) => {
   assert.equal(rooms.length, 100);
   assert.equal(residents.length, 200);
   assert.equal(educators.length, 30);
+  await pool.query(
+    `INSERT INTO presence_reports (resident_id, state, reported_at)
+     SELECT resident_id, 'left', $2
+     FROM unnest($1::uuid[]) AS reported_residents(resident_id)`,
+    [residents.slice(0, 100).map(({ id }) => id), new Date('2027-01-14T18:30:00Z')]
+  );
   const sessions = await Promise.all(educators.map((educator) => login(app, educator.username, educator.password)));
 
   // seedFacility puts resident i into room i % 100, so the first half holds one

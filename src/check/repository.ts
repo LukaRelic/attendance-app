@@ -132,6 +132,12 @@ export interface RoomResidentMark {
   firstName: string;
   familyName: string;
   mark: SavedMark | null;
+  latestReport: LatestReport | null;
+}
+
+export interface LatestReport {
+  state: 'left' | 'returned';
+  reportedAt: Date;
 }
 
 export interface CheckOverviewRoom {
@@ -143,6 +149,7 @@ export interface CheckOverviewRoom {
     firstName: string;
     familyName: string;
     state: MarkState | null;
+    latestReport: LatestReport | null;
   }[];
 }
 
@@ -156,14 +163,23 @@ export async function listCheckOverview(db: Queryable, checkDate: CheckDate): Pr
     first_name: string | null;
     family_name: string | null;
     state: MarkState | null;
+    report_state: LatestReport['state'] | null;
+    reported_at: Date | null;
   }>(
     `SELECT rooms.id AS room_id, rooms.name AS room_name, rooms.position,
        residents.id AS resident_id, residents.first_name, residents.family_name,
-       attendance_marks.state
+       attendance_marks.state, latest_report.state AS report_state,
+       latest_report.reported_at
      FROM rooms
      LEFT JOIN residents ON residents.room_id = rooms.id
      LEFT JOIN attendance_marks
        ON attendance_marks.check_date = $1 AND attendance_marks.resident_id = residents.id
+     LEFT JOIN LATERAL (
+       SELECT state, reported_at FROM presence_reports
+       WHERE resident_id = residents.id
+       ORDER BY reported_at DESC, id DESC
+       LIMIT 1
+     ) latest_report ON TRUE
      ORDER BY rooms.position, residents.family_name, residents.first_name, residents.id`,
     [checkDate]
   );
@@ -179,7 +195,10 @@ export async function listCheckOverview(db: Queryable, checkDate: CheckDate): Pr
         id: row.resident_id,
         firstName: row.first_name,
         familyName: row.family_name,
-        state: row.state
+        state: row.state,
+        latestReport: row.report_state === null || row.reported_at === null
+          ? null
+          : { state: row.report_state, reportedAt: row.reported_at }
       });
     }
   }
@@ -197,14 +216,23 @@ export async function listRoomMarks(db: Queryable, checkDate: CheckDate, roomId:
     marked_by: string | null;
     marked_by_username: string | null;
     marked_at: Date | null;
+    report_state: LatestReport['state'] | null;
+    reported_at: Date | null;
   }>(
     `SELECT residents.id, residents.first_name, residents.family_name,
        attendance_marks.state, attendance_marks.version, attendance_marks.marked_by,
-       users.username AS marked_by_username, attendance_marks.marked_at
+       users.username AS marked_by_username, attendance_marks.marked_at,
+       latest_report.state AS report_state, latest_report.reported_at
      FROM residents
      LEFT JOIN attendance_marks
        ON attendance_marks.resident_id = residents.id AND attendance_marks.check_date = $1
      LEFT JOIN users ON users.id = attendance_marks.marked_by
+     LEFT JOIN LATERAL (
+       SELECT state, reported_at FROM presence_reports
+       WHERE resident_id = residents.id
+       ORDER BY reported_at DESC, id DESC
+       LIMIT 1
+     ) latest_report ON TRUE
      WHERE residents.room_id = $2
      ORDER BY residents.family_name, residents.first_name, residents.id`,
     [checkDate, roomId]
@@ -221,7 +249,10 @@ export async function listRoomMarks(db: Queryable, checkDate: CheckDate, roomId:
         marked_by: row.marked_by!,
         marked_by_username: row.marked_by_username!,
         marked_at: row.marked_at!
-      })
+      }),
+    latestReport: row.report_state === null || row.reported_at === null
+      ? null
+      : { state: row.report_state, reportedAt: row.reported_at }
   }));
 }
 
