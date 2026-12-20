@@ -10,5 +10,19 @@
   "error": {
     "title": "Fehler",
     "message": "Ein unerwarteter Fehler ist aufgetreten."
+  },
+  "bad_request": {
+    "title": "Ungültige Anfrage",
+    "message": "Die Anfrage enthielt ungültige Angaben. Bitte versuchen Sie es erneut."
+  },
+  "unauthorized": {
+    "title": "Nicht angemeldet",
+    "message": "Bitte melden Sie sich an."
+  },
+  "forbidden": {
+    "title": "Zugriff verweigert",
+    "message": "Sie haben keine Berechtigung für diese Seite.",
+    "csrf": "Die Anfrage wurde aus Sicherheitsgründen abgelehnt. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
+    "password_change": "Bitte ändern Sie zuerst Ihr Passwort."
   }
 }

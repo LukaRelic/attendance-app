@@ -133,12 +133,16 @@ void test('Eta escapes hostile text rendered through a real template', async (co
   assert.doesNotMatch(response.body, /<script>alert/);
 });
 
-void test('public routes run and protected routes return 401 without a session', async (context) => {
+void test('public routes run; protected routes without a session redirect GET and refuse POST with 401', async (context) => {
   let protectedRouteRan = false;
   const app = await buildTestApp({
     registerRoutes: (instance) => {
       instance.get('/public', { config: { access: 'public' } }, () => 'public');
       instance.get('/protected', { config: { access: ['resident'] } }, () => {
+        protectedRouteRan = true;
+        return 'protected';
+      });
+      instance.post('/protected', { config: { access: ['resident'] } }, () => {
         protectedRouteRan = true;
         return 'protected';
       });
@@ -151,7 +155,11 @@ void test('public routes run and protected routes return 401 without a session',
   assert.equal(publicResponse.body, 'public');
 
   const protectedResponse = await app.inject({ method: 'GET', url: '/protected' });
-  assert.equal(protectedResponse.statusCode, 401);
+  assert.equal(protectedResponse.statusCode, 303);
+  assert.equal(protectedResponse.headers.location, '/login');
+
+  const protectedPost = await app.inject({ method: 'POST', url: '/protected' });
+  assert.equal(protectedPost.statusCode, 401);
   assert.equal(protectedRouteRan, false);
 });
 

@@ -1,0 +1,17 @@
+<% layout('layout') %>
+<h1><%= it.t('auth.login.heading') %></h1>
+<% if (it.error) { %>
+<p class="error" role="alert"><%= it.error %></p>
+<% } %>
+<form method="post" action="/login">
+  <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+  <p>
+    <label for="username"><%= it.t('auth.login.username') %></label>
+    <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required>
+  </p>
+  <p>
+    <label for="password"><%= it.t('auth.login.password') %></label>
+    <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+  </p>
+  <p><button type="submit"><%= it.t('auth.login.submit') %></button></p>
+</form>

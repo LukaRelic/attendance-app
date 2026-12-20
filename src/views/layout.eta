@@ -7,6 +7,17 @@
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+<% if (it.user) { %>
+  <nav>
+<% if (!it.user.mustChangePassword) { %>
+    <a href="/password"><%= it.t('auth.password.link') %></a>
+<% } %>
+    <form method="post" action="/logout">
+      <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+      <button type="submit"><%= it.t('auth.logout.submit') %></button>
+    </form>
+  </nav>
+<% } %>
   <main>
     <%~ it.body %>
   </main>
