@@ -52,3 +52,86 @@ main {
   padding: 1.5rem;
   background: #fff;
 }
+
+/* Room page of the attendance check */
+
+.notice {
+  padding: 0.75rem;
+  border-left: 4px solid #1a73e8;
+  background: #e8f0fe;
+}
+
+.check-status {
+  margin-top: 0;
+}
+
+.room-nav {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  max-width: none;
+  margin: 1rem 0;
+}
+
+.room-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.room-next {
+  margin-left: auto;
+}
+
+.resident-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resident {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #dadce0;
+}
+
+.resident-name {
+  margin: 0;
+  font-weight: 600;
+}
+
+.resident-state {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.marked-by {
+  color: #5f6368;
+}
+
+.mark-actions,
+.change-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mark-form {
+  margin: 0;
+}
+
+.mark-button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+}
+
+.change-form label {
+  flex-basis: 100%;
+}
+
+.change-form select {
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 16px;
+}
