@@ -1,0 +1,36 @@
+<% layout('layout') %>
+<h1><%= it.t('accounts.list.heading') %></h1>
+<% if (it.showCreateAccount) { %>
+<p><a href="/accounts/new"><%= it.t('accounts.list.new_link') %></a></p>
+<% } %>
+<% if (it.accounts.length === 0) { %>
+<p><%= it.t('accounts.list.empty') %></p>
+<% } else { %>
+<table>
+  <thead>
+    <tr>
+      <th scope="col"><%= it.t('accounts.list.username') %></th>
+      <th scope="col"><%= it.t('accounts.list.role') %></th>
+      <th scope="col"><%= it.t('accounts.list.actions') %></th>
+    </tr>
+  </thead>
+  <tbody>
+<% for (const account of it.accounts) { %>
+    <tr>
+      <td><%= account.username %></td>
+      <td><%= account.roleName %></td>
+      <td>
+<% if (account.own) { %>
+        <%= it.t('accounts.list.own_account') %>
+<% } else if (account.canReset) { %>
+        <form method="post" action="/accounts/<%= account.id %>/password-reset">
+          <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+          <button type="submit"><%= it.t('accounts.list.reset_submit') %></button>
+        </form>
+<% } %>
+      </td>
+    </tr>
+<% } %>
+  </tbody>
+</table>
+<% } %>

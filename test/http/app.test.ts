@@ -51,16 +51,24 @@ function closeAfter(testContext: test.TestContext, app: FastifyInstance): void {
   });
 }
 
-void test('GET / renders the German placeholder page and static CSS', async (context) => {
-  const app = await buildTestApp();
+function registerHtmlPage(instance: FastifyInstance): void {
+  instance.get('/page', { config: { access: 'public' } }, (_request, reply) =>
+    render(reply, 'error', { title: 'Fehler', message: 'Beispiel' }));
+}
+
+void test('GET / needs a session; pages are German HTML; static CSS is served', async (context) => {
+  const app = await buildTestApp({ registerRoutes: registerHtmlPage });
   closeAfter(context, app);
 
-  const page = await app.inject({ method: 'GET', url: '/' });
+  // The start page is for logged-in users of every role (design section 12).
+  const home = await app.inject({ method: 'GET', url: '/' });
+  assert.equal(home.statusCode, 303);
+  assert.equal(home.headers.location, '/login');
+
+  const page = await app.inject({ method: 'GET', url: '/page' });
   assert.equal(page.statusCode, 200);
   assert.equal(page.headers['strict-transport-security'], undefined);
   assert.match(page.body, /<html lang="de">/);
-  assert.match(page.body, /Willkommen, Gast/);
-  assert.match(page.body, /Die Anwesenheitsverwaltung wird vorbereitet\./);
 
   const stylesheet = await app.inject({ method: 'GET', url: '/static/app.css' });
   assert.equal(stylesheet.statusCode, 200);
@@ -69,10 +77,10 @@ void test('GET / renders the German placeholder page and static CSS', async (con
 });
 
 void test('security headers are applied to HTML and the stylesheet', async (context) => {
-  const app = await buildTestApp({ config: config(true) });
+  const app = await buildTestApp({ config: config(true), registerRoutes: registerHtmlPage });
   closeAfter(context, app);
 
-  for (const url of ['/', '/static/app.css']) {
+  for (const url of ['/page', '/static/app.css']) {
     const response = await app.inject({ method: 'GET', url });
     assert.equal(
       response.headers['content-security-policy'],
@@ -81,7 +89,7 @@ void test('security headers are applied to HTML and the stylesheet', async (cont
     assert.equal(response.headers['x-content-type-options'], 'nosniff');
     assert.equal(response.headers['referrer-policy'], 'no-referrer');
     assert.equal(response.headers['strict-transport-security'], 'max-age=31536000');
-    if (url === '/') assert.equal(response.headers['cache-control'], 'no-store');
+    if (url === '/page') assert.equal(response.headers['cache-control'], 'no-store');
     else assert.equal(response.headers['cache-control'], undefined);
   }
 });

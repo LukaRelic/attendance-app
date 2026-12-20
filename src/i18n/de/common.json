@@ -4,7 +4,6 @@
   },
   "home": {
     "heading": "Willkommen, {name}",
-    "guest": "Gast",
     "description": "Die Anwesenheitsverwaltung wird vorbereitet."
   },
   "error": {
