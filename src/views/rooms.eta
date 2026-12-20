@@ -1,0 +1,58 @@
+<% layout('layout') %>
+<h1><%= it.t('rooms.list.heading') %></h1>
+<p><a href="/residents/new"><%= it.t('rooms.list.new_resident_link') %></a></p>
+
+<section aria-labelledby="create-room-heading">
+  <h2 id="create-room-heading"><%= it.t('rooms.new.heading') %></h2>
+  <% if (it.error) { %>
+  <p class="error" role="alert"><%= it.error %></p>
+  <% } %>
+  <form method="post" action="/rooms">
+    <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+    <p>
+      <label for="room-name"><%= it.t('rooms.new.name') %></label>
+      <input id="room-name" name="name" type="text" maxlength="200" value="<%= it.roomName %>" required>
+    </p>
+    <p>
+      <label for="room-position"><%= it.t('rooms.new.position') %></label>
+      <input id="room-position" name="position" type="text" inputmode="numeric" maxlength="10" value="<%= it.position %>" required>
+    </p>
+    <p><button type="submit"><%= it.t('rooms.new.submit') %></button></p>
+  </form>
+</section>
+
+<section aria-labelledby="rooms-heading">
+  <h2 id="rooms-heading"><%= it.t('rooms.list.heading') %></h2>
+  <% if (it.rooms.length === 0) { %>
+  <p><%= it.t('rooms.list.empty') %></p>
+  <% } else { %>
+  <ol>
+  <% for (const room of it.rooms) { %>
+    <li>
+      <h3><%= it.t('rooms.list.room_heading', { position: room.position, name: room.name }) %></h3>
+      <% if (room.residents.length === 0) { %>
+      <p><%= it.t('rooms.list.no_residents') %></p>
+      <% } else { %>
+      <ul>
+      <% for (const resident of room.residents) { %>
+        <li>
+          <%= it.t('rooms.list.resident', { familyName: resident.familyName, firstName: resident.firstName, username: resident.username }) %>
+          <form method="post" action="/residents/<%= resident.id %>/room">
+            <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+            <label for="room-for-<%= resident.id %>"><%= it.t('rooms.move.room') %></label>
+            <select id="room-for-<%= resident.id %>" name="roomId" required>
+            <% for (const option of room.roomOptions) { %>
+              <option value="<%= option.id %>"<%= option.selected ? ' selected' : '' %>><%= option.name %></option>
+            <% } %>
+            </select>
+            <button type="submit"><%= it.t('rooms.move.submit') %></button>
+          </form>
+        </li>
+      <% } %>
+      </ul>
+      <% } %>
+    </li>
+  <% } %>
+  </ol>
+  <% } %>
+</section>

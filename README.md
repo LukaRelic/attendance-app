@@ -50,6 +50,10 @@ npm run recover-admin -- <username>
 
 It works only for administrator accounts. It prints a new temporary password once, ends that account's sessions and records `password.reset` with the actor `cli:recover-admin` in the audit log.
 
+## Set up rooms and residents
+
+Sign in as an administrator and open **Zimmer und Bewohner** (`/rooms`) to add rooms with unique names and position numbers. The position determines the order used by the attendance check. Use **Bewohnerkonto anlegen** (`/residents/new`) to create a resident's account and record together, choose the resident's room, and give the temporary password to the resident to change at first login. Use this form for resident accounts so each account has a resident record and appears in the check. The general account form can also create resident-role accounts, but those accounts do not appear in the check unless a resident record is created.
+
 The tests include one in a real browser. It uses an installed Google Chrome, or Microsoft Edge if Chrome is missing, and downloads nothing.
 
 Start the application with:

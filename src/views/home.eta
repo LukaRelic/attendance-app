@@ -10,5 +10,8 @@
 <% if (it.showCreateAccount) { %>
   <li><a href="/accounts/new"><%= it.t('accounts.home.new_link') %></a></li>
 <% } %>
+<% if (it.showRoomSetup) { %>
+  <li><a href="/rooms"><%= it.t('accounts.home.rooms_link') %></a></li>
+<% } %>
 </ul>
 <% } %>

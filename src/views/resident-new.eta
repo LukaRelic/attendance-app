@@ -1,0 +1,32 @@
+<% layout('layout') %>
+<h1><%= it.t('residents.new.heading') %></h1>
+<% if (it.error) { %>
+<p class="error" role="alert"><%= it.error %></p>
+<% } %>
+<form method="post" action="/residents">
+  <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+  <p>
+    <label for="username"><%= it.t('residents.new.username') %></label>
+    <input id="username" name="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" value="<%= it.values.username ?? '' %>" required>
+  </p>
+  <p><%= it.t('accounts.new.username_rules') %></p>
+  <p>
+    <label for="first-name"><%= it.t('residents.new.first_name') %></label>
+    <input id="first-name" name="firstName" type="text" maxlength="200" value="<%= it.values.firstName ?? '' %>" required>
+  </p>
+  <p>
+    <label for="family-name"><%= it.t('residents.new.family_name') %></label>
+    <input id="family-name" name="familyName" type="text" maxlength="200" value="<%= it.values.familyName ?? '' %>" required>
+  </p>
+  <p>
+    <label for="room"><%= it.t('residents.new.room') %></label>
+    <select id="room" name="roomId" required>
+      <option value=""><%= it.t('residents.new.choose_room') %></option>
+      <% for (const room of it.rooms) { %>
+      <option value="<%= room.id %>"<%= room.id === it.values.roomId ? ' selected' : '' %>><%= it.t('rooms.list.room_heading', { position: room.position, name: room.name }) %></option>
+      <% } %>
+    </select>
+  </p>
+  <p><button type="submit"><%= it.t('residents.new.submit') %></button></p>
+</form>
+<p><a href="/rooms"><%= it.t('residents.new.back') %></a></p>

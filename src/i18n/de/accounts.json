@@ -7,7 +7,8 @@
   "home": {
     "role": "Ihre Rolle: {role}",
     "list_link": "Konten anzeigen",
-    "new_link": "Neues Konto anlegen"
+    "new_link": "Neues Konto anlegen",
+    "rooms_link": "Zimmer und Bewohner"
   },
   "list": {
     "title": "Konten",
