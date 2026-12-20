@@ -54,6 +54,8 @@ It works only for administrator accounts. It prints a new temporary password onc
 
 Sign in as an administrator and open **Zimmer und Bewohner** (`/rooms`) to add rooms with unique names and position numbers. The position determines the order used by the attendance check. Use **Bewohnerkonto anlegen** (`/residents/new`) to create a resident's account and record together, choose the resident's room, and give the temporary password to the resident to change at first login. Use this form for resident accounts so each account has a resident record and appears in the check. The general account form creates administrator and educator accounts only.
 
+Only administrators can reset another account's password; users change their own password after logging in.
+
 The tests include one in a real browser. It uses an installed Google Chrome, or Microsoft Edge if Chrome is missing, and downloads nothing.
 
 Start the application with:

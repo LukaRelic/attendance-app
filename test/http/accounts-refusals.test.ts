@@ -110,14 +110,19 @@ void test('refused account operations', async (t) => {
 
   await t.test('an educator resetting an educator gets 403 and changes nothing', async () => {
     await assertResetRefused(educatorSession, educator.id, otherEducator.id);
-    assert.equal((await lastDenied(testApp))?.target_user_id, otherEducator.id);
+    assert.equal((await lastDenied(testApp))?.target_user_id, null);
+  });
+
+  await t.test('an educator resetting a resident gets 403 and changes nothing', async () => {
+    await assertResetRefused(educatorSession, educator.id, otherResident.id);
+    assert.equal((await lastDenied(testApp))?.target_user_id, null);
   });
 
   await t.test('an educator resetting an administrator gets 403 and changes nothing', async () => {
     await assertResetRefused(educatorSession, educator.id, admin.id);
-    assert.equal((await lastDenied(testApp))?.target_user_id, admin.id);
+    assert.equal((await lastDenied(testApp))?.target_user_id, null);
     await assertResetRefused(educatorSession, educator.id, pending.account.id);
-    assert.equal((await lastDenied(testApp))?.target_user_id, pending.account.id);
+    assert.equal((await lastDenied(testApp))?.target_user_id, null);
   });
 
   await t.test('a forged role field does not help', async () => {
@@ -149,6 +154,18 @@ void test('refused account operations', async (t) => {
       assert.equal(denied?.actor_user_id, resident.id);
       assert.deepEqual(denied?.details, { method: 'GET', route: url });
     }
+  });
+
+  await t.test('an educator gets 403 for the account list without account data', async () => {
+    const deniedBefore = await auditCount(testApp, 'access.denied');
+    const response = await get(app, '/accounts', educatorSession.cookies);
+    assert.equal(response.statusCode, 403);
+    assert.match(response.body, /Zugriff verweigert/);
+    for (const name of ['admin.otto', 'erz.paula', 'erz.quentin', 'bew.romy', 'bew.sami', 'admin.wartend']) {
+      assert.ok(!response.body.includes(name), name);
+    }
+    assert.equal(await auditCount(testApp, 'access.denied'), deniedBefore + 1);
+    assert.deepEqual((await lastDenied(testApp))?.details, { method: 'GET', route: '/accounts' });
   });
 
   await t.test('educators and residents get 403 for creating accounts', async () => {

@@ -70,9 +70,9 @@ void test('the application log contains no usernames, passwords, cookies or toke
   assert.equal(created.statusCode, 200);
   secrets.add(temporaryPasswordFrom(created));
 
-  // A reset by an educator.
-  const reset = await postForm(app, `/accounts/${resident.id}/password-reset`, educatorSession.cookies, {
-    _csrf: educatorSession.csrfToken
+  // A reset by an administrator.
+  const reset = await postForm(app, `/accounts/${resident.id}/password-reset`, adminSession.cookies, {
+    _csrf: adminSession.csrfToken
   });
   assert.equal(reset.statusCode, 200);
   secrets.add(temporaryPasswordFrom(reset));
