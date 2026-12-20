@@ -186,7 +186,8 @@ Body schemas set `maxLength` on every field (names 200, room name 200, IDs 64, `
 - Not yet checked, open check: two forms side by side, each posting `state` (`present` or `absent`) and `version=0`. Buttons "Anwesend" and "Abwesend".
 - Marked, open check: one form to change to the other state, with `version=<current>` and a `<select name="reason" required>` whose first option is empty ("Grund wählen") followed by the three reasons. Button "Ändern zu Abwesend" or "Ändern zu Anwesend".
 - Closed check: states only, no forms.
-- After a successful or unchanged tap: `303 /check/<date>/rooms/<roomId>#resident-<residentId>`, with the resident's *current* room from the database.
+- After a successful or unchanged tap: `303 /check/<date>/rooms/<roomId>#resident-<residentId>`, with the resident's *current* room from the database, except when the tap completed the room (below).
+- **Next room.** When `applyMark` returns `saved` for a first mark (not a correction) and the resident's room now has no unchecked resident, the route looks up the next room by position after it that has at least one resident without a mark for this date, with no wrap-around. Found: `303 /check/<date>/rooms/<nextRoomId>?done=<roomId>`; none: `303 /check/<date>?done=<roomId>`. The target page loads the room named by `done` from the database (malformed or unknown → ignored) and shows "Zimmer {name} ist vollständig." with a link back to it. The parameter carries only a room ID, so it can't inject text. The lookup runs after the transaction commits; a tap by another educator in between can at worst send the educator one room early or late, which changes only the redirect.
 - 409 responses render this page for the resident's current room, with a notice at the top and in the resident's row (section 9).
 
 Reason codes and German labels, the only allowed values:
@@ -218,7 +219,7 @@ export type MarkState = 'present' | 'absent';
 export type ReasonCode = 'mistap' | 'returned_later' | 'other';
 export interface SavedMark { state: MarkState; version: number; markedBy: string; markedByUsername: string; markedAt: Date }
 export type MarkResult =
-  | { kind: 'saved'; roomId: string }
+  | { kind: 'saved'; roomId: string; firstMark: boolean }
   | { kind: 'unchanged'; roomId: string }
   | { kind: 'conflict'; roomId: string; current: SavedMark | null }
   | { kind: 'reason_required' }
@@ -240,7 +241,7 @@ The route does, in order:
    - Row exists and `row.state = state`: `unchanged`, whatever the version.
    - `row.version ≠ seenVersion` (or no row but `seenVersion > 0`): `conflict` with the current mark.
    - Otherwise this is a correction: no reason → `reason_required` (400). Else `UPDATE ... SET state, version = version + 1, marked_by, marked_at WHERE version = seenVersion` and `recordAudit` `attendance.corrected` with actor = educator, target = the resident's account, details `{ residentId, checkDate, from, to, reason, previousMarkedBy }`.
-4. `saved`/`unchanged` → 303 to the room (section 7). `conflict` → 409 with "Bereits von {username} um {time} als {state} erfasst. Bitte prüfen Sie den aktuellen Stand."
+4. `saved` with `firstMark` → next-room rule (section 7); other `saved` and `unchanged` → 303 to the room (section 7). `conflict` → 409 with "Bereits von {username} um {time} als {state} erfasst. Bitte prüfen Sie den aktuellen Stand."
 
 The row lock plus `ON CONFLICT DO NOTHING` means two transactions can't both save: the second either sees the first's row (conflict or unchanged) or loses the insert. A first mark is not audited (spec); the row holds who and when.
 
@@ -285,8 +286,8 @@ Test files: `test/unit/check-day.test.ts`, `test/unit/names.test.ts`, `test/db/r
 
 1. Log in, open the start page, follow "Anwesenheitskontrolle", open the first room.
 2. Tap Present for the first resident, Absent for the second; after each reload assert the row text shows the state, the educator's username and a time.
-3. Correct the absent resident to present with "später zurückgekommen".
-4. Go to the next rooms and mark the rest, then open the overview and assert all three rooms are complete and the counts match.
+3. Correct the absent resident to present with "später zurückgekommen". The correction stays on the first room.
+4. Mark the rest room by room: after the last resident of a room, assert the browser lands on the next room with the "vollständig" notice; after the last room, assert it lands on the overview with all three rooms complete and the counts matching.
 5. Assert `document.documentElement.scrollWidth <= window.innerWidth` on the room page and the overview, and that every mark button's bounding box is at least 44 × 44.
 
 The page has no scripts, so the test also proves the check works without JavaScript.

@@ -14,6 +14,7 @@ Stage 1 built accounts, login, roles and the audit log, but educators still do t
 - **Simultaneous taps.** Each tap carries the version the educator saw. If another educator changed the mark in the meantime, the server refuses the tap and shows the current state, who set it and when. Tapping the state that is already saved changes nothing.
 - **Closing time.** The check for a date stays open until 06:00 the next morning, `Europe/Vienna`, enforced on the server. After that, educators can only read it.
 - **Corrections.** Any educator may change a mark while the check is open. A correction needs a reason from a fixed list ("falsch angetippt", "später zurückgekommen", "sonstiges") with no free text, and goes into the audit log with the old state, the new state, the educator and the time.
+- **Next room.** When a tap marks the last unchecked resident in a room, the page moves on to the next room that still has unchecked residents, with a notice that the room is complete and a link back to it. When every room is complete, it opens the overview.
 - **Overview.** Shows which rooms are fully checked and which residents are not yet checked or absent.
 - **Audit log.** New entries for room creation, resident creation, room moves and corrections. They refer to residents and rooms by internal ID, never by name.
 - All new text is German and lives in the translation files.
@@ -56,11 +57,15 @@ From `docs/requirements.md`: Educators ("see all residents, their rooms, and who
 
 Nothing for CI or secrets: the PostgreSQL service and the installed browser that stage 1 uses are enough.
 
-To confirm (the plan settles them one way, and they are easy to change):
+Confirmed by the owner in pull request 23 (answers 1a, 2a, 3a, 4a):
 
-1. **Reading the closed check.** "After 06:00 educators can only read it" and "educators see only the current check" are both in issue #22. The plan lets educators read the check that closed most recently, without forms, until the next one closes, and nothing older. Older checks wait for history in stage 4.
-2. **Administrators and the check.** The plan lets only educators open and mark the check, and only administrators set up rooms and residents, as the issue's "educator-only" and "administrator-only" actions suggest. A person who does both needs two accounts.
+1. **Reading the closed check.** Educators read the check that closed most recently, without forms, until the next one closes, and nothing older. Older checks wait for history in stage 4.
+2. **Administrators and the check.** Only educators open and mark the check, and only administrators set up rooms and residents. A person who does both uses two accounts.
 3. **When a check opens.** The check for a date is open from 06:00 that day until 06:00 the next day. Educators can mark residents before 8 p.m. if they want to.
+
+Added by the owner:
+
+- **Jump to the next room.** After the last unchecked resident of a room is marked, the app opens the next room that still needs checking (see the attendance-check spec). This saves one tap per room, about 100 taps an evening at full size.
 
 To be decided by management or the data protection officer. The plan lists these as open and settles none of them:
 

@@ -37,15 +37,16 @@ Depends on: 1
 - [ ] 3.3 Add corrections (sections 7 and 9); verify by HTTP tests that a correction with each reason code saves the new state with a higher version and writes one `attendance.corrected` entry with the details from section 9, that a missing or unknown reason gets 400 and changes nothing, that an extra text field is stored nowhere, and that the room page offers the change form with the three German reasons
 - [ ] 3.4 Add conflict handling; verify by a test that sends twenty mark posts with `version=0` for one resident from different educators at the same moment and finds one row with version 1 and every other response 409 or a redirect for the same state, and by HTTP tests that a stale correction gets 409 showing the saved state, its educator and time
 - [ ] 3.5 Add the closing rule with the injected clock (section 3); verify by HTTP tests that a correction sent at 06:00 from a page loaded at 05:58 gets 409 with the closed notice and no change or audit entry, that marks at 23:50 and 00:10 belong to the same check, and that on both 2027 daylight saving nights a mark at the last accepted instant is saved and one at the first refused instant gets 409
-- [ ] 3.6 Add the room page styles to `src/public/app.css` (section 7); verify by a test that the stylesheet sets a minimum height and width of at least 44px for the mark buttons
-- [ ] 3.7 Verify by HTTP tests that a resident and an administrator each get 403 for every route of this group, that no mark is saved and that `access.denied` is recorded
+- [ ] 3.6 Add the next-room redirect (spec "Moving on when a room is complete", design sections 7 and 9); verify by HTTP tests that marking the last unchecked resident of a room redirects to the next room by position with unchecked residents, skipping complete and empty rooms, that the page shows the "vollständig" notice with a link back, that the last resident of the whole check redirects to `/check/<date>?done=<roomId>` (group 4 asserts the notice on the overview), that a correction, a repeated tap and a tap with other residents still unchecked stay on the same room, and that a malformed or unknown `done` value is ignored
+- [ ] 3.7 Add the room page styles to `src/public/app.css` (section 7); verify by a test that the stylesheet sets a minimum height and width of at least 44px for the mark buttons
+- [ ] 3.8 Verify by HTTP tests that a resident and an administrator each get 403 for every route of this group, that no mark is saved and that `access.denied` is recorded
 
 ## 4. Overview and educators' start page
 
 Agent: copilot
 Depends on: 2, 3
 
-- [ ] 4.1 Add `GET /check/:date` with `src/views/check-overview.eta` and its keys in `src/i18n/de/check.json` (design section 8); verify by HTTP tests that it lists rooms by position with "vollständig", "offen (n)" or "keine Bewohner", lists unchecked and absent residents with their room, shows correct counts, counts a moved resident in the new room, and links to each room page
+- [ ] 4.1 Add `GET /check/:date` with `src/views/check-overview.eta` and its keys in `src/i18n/de/check.json` (design section 8); verify by HTTP tests that it lists rooms by position with "vollständig", "offen (n)" or "keine Bewohner", lists unchecked and absent residents with their room, shows correct counts, counts a moved resident in the new room, links to each room page, and shows the "vollständig" notice for a valid `done` room ID
 - [ ] 4.2 Verify by an HTTP test that the last closed check's overview is shown read-only after 06:00 and an older date gets 404
 - [ ] 4.3 Add the start-page link "Anwesenheitskontrolle" for educators only and a link to the overview on each room page; verify by HTTP tests that educators see it and administrators and residents don't
 - [ ] 4.4 Verify by HTTP tests that a resident and an administrator get 403 for the overview
@@ -58,11 +59,11 @@ Depends on: 2, 3, 4
 - [ ] 5.1 Add `test/http/stage2-access.test.ts` (design section 12); verify it asserts 403, unchanged rows and `access.denied` for every stage 2 route and wrong role, 303 or 401 without a session, and fails when a route under `/rooms`, `/residents` or `/check` is missing from its table
 - [ ] 5.2 Add `test/http/stage2-privacy.test.ts`; verify that after room and resident set-up, marks, a conflict, a correction and a forced server error, no captured log line, error page or audit entry contains a seeded first name, family name or room name, and that a resident's 403 pages contain no seeded name
 - [ ] 5.3 Add `test/http/check-scale.test.ts` with `seedFacility()`; verify that 30 educators marking all 200 residents across 100 rooms lead to an overview with every room complete and the right counts, and that marking half first shows the other half as not yet checked
-- [ ] 5.4 Move `launchBrowser` and `freePort` to `test/helpers/browser.ts` and add `test/e2e/check.test.ts` (section 13); verify it passes at 390 × 844 and 820 × 1180, with marks, a correction and the overview shown as the server saved them, no horizontal scrolling and buttons of at least 44 × 44 CSS pixels, and that `test/e2e/login.test.ts` still passes
+- [ ] 5.4 Move `launchBrowser` and `freePort` to `test/helpers/browser.ts` and add `test/e2e/check.test.ts` (section 13); verify it passes at 390 × 844 and 820 × 1180, with marks, a correction, the jump to the next room after each completed room and the overview shown as the server saved them, no horizontal scrolling and buttons of at least 44 × 44 CSS pixels, and that `test/e2e/login.test.ts` still passes
 - [ ] 5.5 Run `npm run check` and fix anything stage 2 broke; verify it passes and record in the handoff note which of the proposal's "Needed from the owner" items are still open
 
 ## Workflow follow-up
 
-- The owner confirms the three choices in the proposal's "Needed from the owner" (1–3) before group 3 starts, or says which to change.
+- The owner confirmed the three choices in the proposal's "Needed from the owner" (1–3) and added the jump to the next room.
 - Management or the data protection officer decide items 4–9 before any real data is used.
 - Archive the change after all groups are merged and the owner has tried the result.

@@ -69,6 +69,24 @@ Each resident not yet checked SHALL have a Present and an Absent button, each a 
 - **WHEN** the room page is loaded
 - **THEN** it contains no script, and every button is part of a form that posts to the server
 
+### Requirement: Moving on when a room is complete
+When a tap saves the first mark for the last unchecked resident of a room, the server SHALL redirect to the next room by position number that still has unchecked residents, or to the overview if there is none. The page SHALL say that the previous room is complete and link back to it.
+
+#### Scenario: Last resident of a room
+- **WHEN** an educator marks the last unchecked resident of the room with position number 3, room 4 has no residents, room 5 is complete and room 6 has an unchecked resident
+- **THEN** the server redirects to the page of room 6, which says that the room with position number 3 is complete and links back to it
+
+#### Scenario: Last resident of the whole check
+- **WHEN** an educator marks the last unchecked resident of the whole check
+- **THEN** the server redirects to the overview, which says that the room is complete and shows every room as fully checked
+
+### Requirement: Staying in the room otherwise
+A correction, a repeated tap, or a tap while other residents of the room are still unchecked SHALL redirect back to the same room.
+
+#### Scenario: Correction stays in the room
+- **WHEN** an educator corrects a mark in a room where every resident is marked
+- **THEN** the server redirects back to that room
+
 ### Requirement: Simultaneous taps refused with the current state
 Each tap SHALL carry the version of the mark that the educator saw. If the saved mark has changed since then, the server SHALL refuse the tap with 409, change nothing, and show the current state, the educator who set it and the time.
 
