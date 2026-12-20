@@ -10,10 +10,26 @@
     "rooms_nav": "Zimmer",
     "residents": "Bewohnerinnen und Bewohner",
     "empty": "In diesem Zimmer wohnt niemand.",
+    "overview": "Übersicht",
     "resident_name": "{familyName}, {firstName}",
     "marked_by": "{username}, {time}",
     "done": "Zimmer {room} ist vollständig.",
     "done_link": "Zurück zu Zimmer {room}"
+  },
+  "overview": {
+    "title": "Anwesenheitskontrolle: Übersicht",
+    "heading": "Übersicht der Anwesenheitskontrolle",
+    "present": "Anwesend",
+    "absent": "Abwesend",
+    "unchecked": "Noch nicht kontrolliert",
+    "total": "Bewohner insgesamt",
+    "rooms": "Zimmerübersicht",
+    "open_room": "offen ({count})",
+    "complete": "vollständig",
+    "empty": "keine Bewohner",
+    "unchecked_heading": "Noch nicht kontrolliert",
+    "absent_heading": "Abwesend",
+    "room_label": "Zimmer"
   },
   "states": {
     "present": "Anwesend",

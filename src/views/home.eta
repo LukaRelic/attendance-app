@@ -2,7 +2,7 @@
 <h1><%= it.t('common.home.heading', { name: it.username }) %></h1>
 <p><%= it.t('accounts.home.role', { role: it.roleName }) %></p>
 <p><%= it.t('common.home.description') %></p>
-<% if (it.showAccountList || it.showCreateAccount) { %>
+<% if (it.showAccountList || it.showCreateAccount || it.showRoomSetup || it.showCheck) { %>
 <ul>
 <% if (it.showAccountList) { %>
   <li><a href="/accounts"><%= it.t('accounts.home.list_link') %></a></li>
@@ -12,6 +12,9 @@
 <% } %>
 <% if (it.showRoomSetup) { %>
   <li><a href="/rooms"><%= it.t('accounts.home.rooms_link') %></a></li>
+<% } %>
+<% if (it.showCheck) { %>
+  <li><a href="/check"><%= it.t('accounts.home.check_link') %></a></li>
 <% } %>
 </ul>
 <% } %>

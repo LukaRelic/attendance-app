@@ -1,0 +1,29 @@
+<% layout('layout') %>
+<% if (it.done) { %>
+<p class="notice notice-done"><%= it.done.message %> <a href="<%= it.done.url %>"><%= it.done.link %></a></p>
+<% } %>
+<h1><%= it.heading %></h1>
+<p class="check-status"><%= it.dateLine %> · <%= it.statusLabel %></p>
+<dl class="check-counts">
+<% for (const count of it.counts) { %>
+  <div><dt><%= count.label %></dt><dd><%= count.value %></dd></div>
+<% } %>
+</dl>
+<h2><%= it.roomsHeading %></h2>
+<ul class="check-rooms">
+<% for (const room of it.rooms) { %>
+  <li><a href="<%= room.url %>">Zimmer <%= room.name %></a> — <%= room.status %></li>
+<% } %>
+</ul>
+<h2><%= it.uncheckedHeading %></h2>
+<ul class="check-residents">
+<% for (const resident of it.uncheckedResidents) { %>
+  <li><%= resident.name %> — <%= it.roomLabel %> <%= resident.roomName %></li>
+<% } %>
+</ul>
+<h2><%= it.absentHeading %></h2>
+<ul class="check-residents">
+<% for (const resident of it.absentResidents) { %>
+  <li><%= resident.name %> — <%= it.roomLabel %> <%= resident.roomName %></li>
+<% } %>
+</ul>
