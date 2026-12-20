@@ -4,22 +4,41 @@ A web application that replaces paper attendance lists in a residential facility
 
 ## Setup
 
-Use Node.js 24 or later. Install the locked dependencies and run the checks:
+Use Node.js 24 or later and install the locked dependencies:
 
 ```sh
 npm ci
+```
+
+Start PostgreSQL 17 in Docker for local development and tests:
+
+```sh
+export POSTGRES_USER=attendance
+export POSTGRES_PASSWORD=attendance-dev
+docker run --name attendance-postgres \
+  -e POSTGRES_USER \
+  -e POSTGRES_PASSWORD \
+  -e POSTGRES_DB=attendance \
+  -p 5432:5432 \
+  -d postgres:17
+```
+
+Set the connection string, run the migrations, then run all checks. The same database is used by database tests; each test helper creates and drops its own isolated schema.
+
+```sh
+export DATABASE_URL="postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/attendance"
+export NODE_ENV=development
+npm run migrate
 npm run check
 ```
 
-Set the required environment variables before starting the placeholder server. For local development, set `DATABASE_URL` and use `NODE_ENV=development`; configuration defaults to `http://localhost:3000` for `PUBLIC_ORIGIN` outside production.
+Start the application with:
 
 ```sh
-export DATABASE_URL='postgres://localhost/attendance'
-export NODE_ENV=development
 npm start
 ```
 
-The server listens on `127.0.0.1:3000` by default.
+The server listens on `127.0.0.1:3000` by default. Configuration defaults to `http://localhost:3000` for `PUBLIC_ORIGIN` outside production.
 
 - [docs/requirements.md](docs/requirements.md): what it must do, in which stages, and what is still open
 - [CLAUDE.md](CLAUDE.md): the rules for every agent
