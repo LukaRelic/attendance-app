@@ -16,12 +16,12 @@ void test('people can use the forms in a real browser', async (t) => {
   t.after(() => browser.close());
 
   await t.test('log in, reset a password and log out', async () => {
-    const educator = await createUser(testApp.pool, { username: 'ella.browser', role: 'educator' });
+    const administrator = await createUser(testApp.pool, { username: 'ella.browser', role: 'administrator' });
     await createUser(testApp.pool, { username: 'rafi.browser', role: 'resident' });
     const page = await browser.newPage();
     await page.goto(`${origin}/`);
-    await page.getByLabel('Benutzername').fill(educator.username);
-    await page.getByLabel('Passwort').fill(educator.password);
+    await page.getByLabel('Benutzername').fill(administrator.username);
+    await page.getByLabel('Passwort').fill(administrator.password);
     await page.getByRole('button', { name: 'Anmelden' }).click();
     await page.waitForURL(`${origin}/`);
 
