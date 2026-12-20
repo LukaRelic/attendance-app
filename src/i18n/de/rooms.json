@@ -1,0 +1,26 @@
+{
+  "list": {
+    "title": "Zimmer und Bewohner",
+    "heading": "Zimmer und Bewohner",
+    "new_resident_link": "Bewohnerkonto anlegen",
+    "empty": "Es sind noch keine Zimmer angelegt.",
+    "room_heading": "Zimmer {position}: {name}",
+    "no_residents": "Diesem Zimmer sind keine Bewohner zugeordnet.",
+    "resident": "{familyName}, {firstName} ({username})"
+  },
+  "new": {
+    "heading": "Zimmer anlegen",
+    "name": "Zimmername",
+    "position": "Position",
+    "submit": "Zimmer anlegen",
+    "errors": {
+      "invalid_input": "Bitte geben Sie einen gültigen Zimmernamen und eine Position von 1 bis 9999 ein. Es wurde kein Zimmer angelegt.",
+      "name_taken": "Dieser Zimmername ist bereits vergeben. Es wurde kein Zimmer angelegt.",
+      "position_taken": "Diese Position ist bereits vergeben. Es wurde kein Zimmer angelegt."
+    }
+  },
+  "move": {
+    "room": "Neues Zimmer",
+    "submit": "Zimmer ändern"
+  }
+}

@@ -1,4 +1,5 @@
 import type { Queryable } from '../db/pool.ts';
+import { normalizeWhitespace } from '../text/normalize-whitespace.ts';
 
 export interface Room {
   id: string;
@@ -21,11 +22,7 @@ export class RoomPositionTakenError extends Error {
 }
 
 export function normalizeRoomName(input: string): string {
-  const normalized = input.normalize('NFC')
-    .replace(/^\s+|\s+$/gu, (whitespace) => /\p{C}/u.test(whitespace) ? whitespace : '');
-  return normalized.replace(/\s+/gu, (whitespace) =>
-    /\p{C}/u.test(whitespace) ? whitespace : ' '
-  );
+  return normalizeWhitespace(input.normalize('NFC'));
 }
 
 export function isValidRoomName(normalized: string): boolean {

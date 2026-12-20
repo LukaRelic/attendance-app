@@ -1,0 +1,35 @@
+{
+  "new": {
+    "title": "Bewohnerkonto anlegen",
+    "heading": "Bewohnerkonto anlegen",
+    "username": "Benutzername",
+    "first_name": "Vorname",
+    "family_name": "Familienname",
+    "room": "Zimmer",
+    "choose_room": "Zimmer auswählen",
+    "submit": "Bewohnerkonto anlegen",
+    "back": "Zurück zu Zimmer und Bewohner",
+    "errors": {
+      "invalid_input": "Die Angaben sind ungültig. Bitte füllen Sie das Formular erneut aus.",
+      "invalid_name": "Vor- und Familienname müssen gültige Namen mit 1 bis 60 Zeichen sein. Es wurde nichts angelegt.",
+      "invalid_username": "Der Benutzername ist ungültig. Es wurde kein Konto angelegt.",
+      "username_taken": "Dieser Benutzername ist bereits vergeben. Es wurde nichts angelegt.",
+      "room_not_found": "Das gewählte Zimmer ist ungültig oder nicht vorhanden. Es wurde nichts angelegt."
+    }
+  },
+  "created": {
+    "title": "Bewohnerkonto angelegt",
+    "heading": "Bewohnerkonto angelegt",
+    "message": "Das Bewohnerkonto {username} wurde angelegt."
+  },
+  "not_found": {
+    "title": "Nicht gefunden",
+    "message": "Diesen Bewohner gibt es nicht."
+  },
+  "move": {
+    "errors": {
+      "invalid_room": "Bitte wählen Sie ein gültiges Zimmer aus. Es wurde nichts geändert.",
+      "room_not_found": "Das gewählte Zimmer gibt es nicht. Es wurde nichts geändert."
+    }
+  }
+}
