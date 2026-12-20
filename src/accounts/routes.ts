@@ -91,7 +91,8 @@ export function registerHomeRoute(app: FastifyInstance): void {
       roleName: roleLabel(user.role),
       showAccountList: user.role === 'administrator' || user.role === 'educator',
       showCreateAccount: user.role === 'administrator',
-      showRoomSetup: user.role === 'administrator'
+      showRoomSetup: user.role === 'administrator',
+      showCheck: user.role === 'educator'
     });
   });
 }

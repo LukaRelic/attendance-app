@@ -134,6 +134,58 @@ export interface RoomResidentMark {
   mark: SavedMark | null;
 }
 
+export interface CheckOverviewRoom {
+  id: string;
+  name: string;
+  position: number;
+  residents: {
+    id: string;
+    firstName: string;
+    familyName: string;
+    state: MarkState | null;
+  }[];
+}
+
+/** Current room membership and marks for one check date, including empty rooms. */
+export async function listCheckOverview(db: Queryable, checkDate: CheckDate): Promise<CheckOverviewRoom[]> {
+  const result = await db.query<{
+    room_id: string;
+    room_name: string;
+    position: number;
+    resident_id: string | null;
+    first_name: string | null;
+    family_name: string | null;
+    state: MarkState | null;
+  }>(
+    `SELECT rooms.id AS room_id, rooms.name AS room_name, rooms.position,
+       residents.id AS resident_id, residents.first_name, residents.family_name,
+       attendance_marks.state
+     FROM rooms
+     LEFT JOIN residents ON residents.room_id = rooms.id
+     LEFT JOIN attendance_marks
+       ON attendance_marks.check_date = $1 AND attendance_marks.resident_id = residents.id
+     ORDER BY rooms.position, residents.family_name, residents.first_name, residents.id`,
+    [checkDate]
+  );
+  const rooms = new Map<string, CheckOverviewRoom>();
+  for (const row of result.rows) {
+    let room = rooms.get(row.room_id);
+    if (!room) {
+      room = { id: row.room_id, name: row.room_name, position: row.position, residents: [] };
+      rooms.set(row.room_id, room);
+    }
+    if (row.resident_id !== null && row.first_name !== null && row.family_name !== null) {
+      room.residents.push({
+        id: row.resident_id,
+        firstName: row.first_name,
+        familyName: row.family_name,
+        state: row.state
+      });
+    }
+  }
+  return [...rooms.values()];
+}
+
 /** The room's current residents by family name and first name, with their mark for the date. */
 export async function listRoomMarks(db: Queryable, checkDate: CheckDate, roomId: string): Promise<RoomResidentMark[]> {
   const result = await db.query<{

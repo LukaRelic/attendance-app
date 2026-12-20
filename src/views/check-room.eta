@@ -8,6 +8,7 @@
 <h1><%= it.heading %></h1>
 <p class="check-status"><%= it.dateLine %> · <%= it.statusLabel %></p>
 <nav class="room-nav" aria-label="<%= it.roomsNavLabel %>">
+  <a class="room-overview" href="<%= it.overview.url %>"><%= it.overview.label %></a>
 <% if (it.previous) { %>
   <a class="room-previous" href="<%= it.previous.url %>"><%= it.previous.label %></a>
 <% } %>

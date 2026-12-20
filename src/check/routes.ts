@@ -20,6 +20,7 @@ import {
   applyMark,
   findNeighbourRooms,
   findNextRoomWithUnchecked,
+  listCheckOverview,
   listRoomMarks,
   roomHasUnchecked
 } from './repository.ts';
@@ -154,6 +155,7 @@ export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOpt
           url: roomUrl(page.date, doneRoom.id)
         }
         : null,
+      overview: { url: `/check/${page.date}`, label: t('check.room.overview') },
       previous: neighbours.previous
         ? { url: roomUrl(page.date, neighbours.previous.id), label: t('check.room.previous', { room: neighbours.previous.name }) }
         : null,
@@ -187,6 +189,71 @@ export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOpt
 
   app.get('/check', { config: { access: EDUCATORS } }, async (_request, reply) =>
     reply.redirect(`/check/${openCheckDate(now())}`, 303));
+
+  app.get<{ Params: { date: string }; Querystring: Record<string, unknown> }>(
+    '/check/:date',
+    { config: { access: EDUCATORS } },
+    async (request, reply) => {
+      const instant = now();
+      const date = visibleDate(request.params.date, instant);
+      if (!date) return notFound(reply);
+      const rooms = await listCheckOverview(pool, date);
+      const done = request.query.done;
+      const doneRoom = typeof done === 'string' && UUID_PATTERN.test(done)
+        ? rooms.find((room) => room.id === done) ?? null
+        : null;
+      const residents = rooms.flatMap((room) => room.residents.map((resident) => ({
+        ...resident,
+        roomName: room.name,
+        name: t('check.room.resident_name', {
+          familyName: resident.familyName,
+          firstName: resident.firstName
+        })
+      })));
+      const counts = {
+        present: residents.filter((resident) => resident.state === 'present').length,
+        absent: residents.filter((resident) => resident.state === 'absent').length,
+        unchecked: residents.filter((resident) => resident.state === null).length,
+        total: residents.length
+      };
+      return render(reply, 'check-overview', {
+        title: t('check.overview.title'),
+        heading: t('check.overview.heading'),
+        roomsHeading: t('check.overview.rooms'),
+        dateLine: t('check.room.date', { date: formatDate(date) }),
+        statusLabel: isCheckOpen(date, instant) ? t('check.room.open') : t('check.room.closed'),
+        counts: [
+          { label: t('check.overview.present'), value: counts.present },
+          { label: t('check.overview.absent'), value: counts.absent },
+          { label: t('check.overview.unchecked'), value: counts.unchecked },
+          { label: t('check.overview.total'), value: counts.total }
+        ],
+        rooms: rooms.map((room) => ({
+          ...room,
+          url: roomUrl(date, room.id),
+          status: room.residents.length === 0
+            ? t('check.overview.empty')
+            : room.residents.some((resident) => resident.state === null)
+              ? t('check.overview.open_room', {
+                count: room.residents.filter((resident) => resident.state === null).length
+              })
+              : t('check.overview.complete')
+        })),
+        uncheckedResidents: residents.filter((resident) => resident.state === null),
+        absentResidents: residents.filter((resident) => resident.state === 'absent'),
+        uncheckedHeading: t('check.overview.unchecked_heading'),
+        absentHeading: t('check.overview.absent_heading'),
+        roomLabel: t('check.overview.room_label'),
+        done: doneRoom
+          ? {
+            message: t('check.room.done', { room: doneRoom.name }),
+            link: t('check.room.done_link', { room: doneRoom.name }),
+            url: roomUrl(date, doneRoom.id)
+          }
+          : null
+      });
+    }
+  );
 
   app.get<{ Params: { date: string; roomId: string }; Querystring: Record<string, unknown> }>(
     '/check/:date/rooms/:roomId',

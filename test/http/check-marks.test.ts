@@ -596,6 +596,7 @@ void test('residents and administrators get 403 for every check route', async (t
       const session = await login(app, user.username, user.password);
       const responses = [
         await get(app, '/check', session.cookies),
+        await get(app, `/check/${DATE}`, session.cookies),
         await get(app, roomUrl(room.id), session.cookies),
         await mark(testApp, session, resident.id, { state: 'present', version: '0' })
       ];
@@ -612,6 +613,7 @@ void test('residents and administrators get 403 for every check route', async (t
       );
       assert.deepEqual(denied.rows, [
         { method: 'GET', route: '/check' },
+        { method: 'GET', route: '/check/:date' },
         { method: 'GET', route: '/check/:date/rooms/:roomId' },
         { method: 'POST', route: '/check/:date/residents/:residentId/mark' }
       ]);
