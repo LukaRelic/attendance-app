@@ -3,6 +3,7 @@
 <% if (it.error) { %>
 <p class="error" role="alert"><%= it.error %></p>
 <% } %>
+<p><%= it.t('accounts.new.resident_hint') %> <a href="/residents/new"><%= it.t('accounts.new.resident_link') %></a></p>
 <form method="post" action="/accounts">
   <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
   <p>

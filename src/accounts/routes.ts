@@ -28,6 +28,9 @@ interface CreateAccountBody {
 }
 
 const ALL_ROLES: readonly Role[] = ['administrator', 'educator', 'resident'];
+// Resident accounts are created with the resident form, which also gives them a
+// room. A resident account without one would never appear in the 8 p.m. check.
+const ACCOUNT_FORM_ROLES: readonly Role[] = ['administrator', 'educator'];
 const roleLabels: Record<Role, () => string> = {
   administrator: () => t('accounts.roles.administrator'),
   educator: () => t('accounts.roles.educator'),
@@ -127,7 +130,7 @@ export function registerAccountRoutes(app: FastifyInstance, options: AccountRout
       error,
       username: values.username ?? '',
       selectedRole: values.role ?? '',
-      roles: ROLES.map((role) => ({ value: role, label: roleLabel(role) }))
+      roles: ACCOUNT_FORM_ROLES.map((role) => ({ value: role, label: roleLabel(role) }))
     });
   }
 
@@ -150,6 +153,9 @@ export function registerAccountRoutes(app: FastifyInstance, options: AccountRout
       const role = request.body.role;
       const values = { username: typedUsername, role: isRole(role) ? role : '' };
 
+      if (role === 'resident') {
+        return renderNewAccountForm(reply, 400, { username: typedUsername }, t('accounts.new.errors.resident_role'));
+      }
       if (!isRole(role)) {
         return renderNewAccountForm(reply, 400, values, t('accounts.new.errors.invalid_role'));
       }
