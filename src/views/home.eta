@@ -1,0 +1,3 @@
+<% layout('layout') %>
+<h1><%= it.t('common.home.heading', { name: it.name }) %></h1>
+<p><%= it.t('common.home.description') %></p>
