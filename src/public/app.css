@@ -135,3 +135,33 @@ main {
   max-width: 100%;
   font-size: 16px;
 }
+
+/* Residents' page */
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0;
+}
+
+.report-form {
+  margin: 0;
+}
+
+.report-button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+}
+
+@media (max-width: 30rem) {
+  .report-form {
+    flex-basis: 100%;
+  }
+
+  .report-button {
+    width: 100%;
+  }
+}

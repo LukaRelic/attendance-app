@@ -9,7 +9,8 @@
     "list_link": "Konten anzeigen",
     "new_link": "Neues Konto anlegen",
     "rooms_link": "Zimmer und Bewohner",
-    "check_link": "Anwesenheitskontrolle"
+    "check_link": "Anwesenheitskontrolle",
+    "me_link": "Mein Status"
   },
   "list": {
     "title": "Konten",
