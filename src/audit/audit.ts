@@ -19,7 +19,9 @@ export type AuditAction =
   | 'room.created'
   | 'resident.created'
   | 'resident.moved'
-  | 'attendance.corrected';
+  | 'attendance.corrected'
+  | 'presence.reported_after_reset'
+  | 'presence.rate_limited';
 
 export interface AuditEntry {
   action: AuditAction;

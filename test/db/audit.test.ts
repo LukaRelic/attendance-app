@@ -74,6 +74,23 @@ void test('recordAudit rejects actions outside the database allowlist', async (c
   );
 });
 
+void test('recordAudit persists each stage 3 action and still rejects unknown ones', async (context) => {
+  const database = await createTestDatabase();
+  context.after(database.close);
+
+  const actions: AuditAction[] = ['presence.reported_after_reset', 'presence.rate_limited'];
+  for (const action of actions) {
+    await recordAudit(database.pool, { action });
+  }
+  const result = await database.pool.query<{ action: string }>(
+    'SELECT action FROM audit_log ORDER BY id'
+  );
+  assert.deepEqual(result.rows.map((row) => row.action), actions);
+  await assert.rejects(
+    recordAudit(database.pool, { action: 'presence.reported' as AuditAction })
+  );
+});
+
 void test('recordAudit persists each stage 2 action', async (context) => {
   const database = await createTestDatabase();
   context.after(database.close);

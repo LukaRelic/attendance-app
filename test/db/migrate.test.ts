@@ -29,7 +29,8 @@ void test('migrate applies each migration once', async (context) => {
   assert.deepEqual(await migrate(pool), [
     '0001_initial',
     '0002_login_protection',
-    '0003_rooms_residents_check'
+    '0003_rooms_residents_check',
+    '0004_presence_reports'
   ]);
   assert.deepEqual(await migrate(pool), []);
   const migrations = await pool.query<{ version: string }>(
@@ -38,7 +39,8 @@ void test('migrate applies each migration once', async (context) => {
   assert.deepEqual(migrations.rows.map((row) => row.version), [
     '0001_initial',
     '0002_login_protection',
-    '0003_rooms_residents_check'
+    '0003_rooms_residents_check',
+    '0004_presence_reports'
   ]);
 });
 
@@ -161,4 +163,47 @@ void test('rooms, residents, and marks enforce their database constraints', asyn
   );
   await assert.rejects(mark('unchecked', 1));
   await assert.rejects(mark('present', 0));
+});
+
+void test('presence reports enforce their constraints and are append-only', async (context) => {
+  const database = await createTestDatabase();
+  context.after(database.close);
+  const { pool } = database;
+
+  const room = await pool.query<{ id: string }>(
+    `INSERT INTO rooms (name, position) VALUES ('Ahorn', 1) RETURNING id`
+  );
+  const user = await pool.query<{ id: string }>(
+    `INSERT INTO users (username, role, password_hash, must_change_password)
+     VALUES ('lina.beispiel', 'resident', 'invented-hash', false) RETURNING id`
+  );
+  const resident = await pool.query<{ id: string }>(
+    `INSERT INTO residents (user_id, first_name, family_name, room_id)
+     VALUES ($1, 'Lina', 'Beispiel', $2) RETURNING id`,
+    [user.rows[0]!.id, room.rows[0]!.id]
+  );
+  const residentId = resident.rows[0]!.id;
+
+  const insert = (state: string | null, reportedAt: string | null, id = residentId) => pool.query(
+    'INSERT INTO presence_reports (resident_id, state, reported_at) VALUES ($1, $2, $3)',
+    [id, state, reportedAt]
+  );
+  await assert.rejects(insert('present', '2027-01-14T19:00:00Z'));
+  await assert.rejects(insert('absent', '2027-01-14T19:00:00Z'));
+  await assert.rejects(insert('', '2027-01-14T19:00:00Z'));
+  await assert.rejects(insert(null, '2027-01-14T19:00:00Z'));
+  await assert.rejects(insert('left', null));
+  await assert.rejects(insert('left', '2027-01-14T19:00:00Z', '00000000-0000-4000-8000-0000000000ff'));
+
+  await insert('left', '2027-01-14T19:00:00Z');
+  await insert('returned', '2027-01-14T20:00:00Z');
+  const before = await pool.query('SELECT * FROM presence_reports ORDER BY id');
+  assert.equal(before.rowCount, 2);
+
+  await assert.rejects(pool.query(`UPDATE presence_reports SET state = 'returned'`), /append-only/);
+  await assert.rejects(pool.query('DELETE FROM presence_reports'), /append-only/);
+  await assert.rejects(pool.query('TRUNCATE presence_reports'), /append-only/);
+
+  const after = await pool.query('SELECT * FROM presence_reports ORDER BY id');
+  assert.deepEqual(after.rows, before.rows);
 });
