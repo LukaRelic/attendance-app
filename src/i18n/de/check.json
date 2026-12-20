@@ -28,8 +28,13 @@
     "complete": "vollständig",
     "empty": "keine Bewohner",
     "unchecked_heading": "Noch nicht kontrolliert",
-    "absent_heading": "Abwesend",
+    "absent_unreported": "abwesend, ohne Meldung",
+    "absent_reported_out": "abwesend, selbst gemeldet außer Haus",
     "room_label": "Zimmer"
+  },
+  "report": {
+    "line": "selbst gemeldet: {state}, {time}",
+    "line_dated": "selbst gemeldet: {state}, {date}, {time}"
   },
   "states": {
     "present": "Anwesend",

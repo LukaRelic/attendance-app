@@ -18,12 +18,18 @@
 <h2><%= it.uncheckedHeading %></h2>
 <ul class="check-residents">
 <% for (const resident of it.uncheckedResidents) { %>
+  <li><%= resident.name %> — <%= it.roomLabel %> <%= resident.roomName %><% if (resident.reportLine) { %> <span class="report"><%= resident.reportLine %></span><% } %></li>
+<% } %>
+</ul>
+<h2><%= it.absentUnreportedHeading %></h2>
+<ul class="check-residents">
+<% for (const resident of it.absentUnreportedResidents) { %>
   <li><%= resident.name %> — <%= it.roomLabel %> <%= resident.roomName %></li>
 <% } %>
 </ul>
-<h2><%= it.absentHeading %></h2>
+<h2><%= it.absentReportedOutHeading %></h2>
 <ul class="check-residents">
-<% for (const resident of it.absentResidents) { %>
-  <li><%= resident.name %> — <%= it.roomLabel %> <%= resident.roomName %></li>
+<% for (const resident of it.absentReportedOutResidents) { %>
+  <li><%= resident.name %> — <%= it.roomLabel %> <%= resident.roomName %> <span class="report"><%= resident.reportLine %></span></li>
 <% } %>
 </ul>

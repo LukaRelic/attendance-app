@@ -3,12 +3,15 @@ import type { Pool } from 'pg';
 import { render } from '../http/render.ts';
 import { UUID_PATTERN } from '../http/ids.ts';
 import { t } from '../i18n/index.ts';
+import { reportStateLabel } from '../presence/labels.ts';
 import { findResidentById } from '../residents/repository.ts';
 import { findRoomById } from '../rooms/repository.ts';
 import {
   CHECK_DATE_PATTERN,
   formatDate,
   formatTime,
+  formatWeekdayDate,
+  checkWindow,
   isCheckOpen,
   lastClosedCheckDate,
   openCheckDate
@@ -24,7 +27,7 @@ import {
   listRoomMarks,
   roomHasUnchecked
 } from './repository.ts';
-import type { MarkState, ReasonCode, SavedMark } from './repository.ts';
+import type { LatestReport, MarkState, ReasonCode, SavedMark } from './repository.ts';
 
 export interface CheckRouteOptions {
   pool: Pool;
@@ -90,6 +93,19 @@ function savedMarkView(mark: SavedMark) {
     stateLabel: stateLabels[mark.state](),
     markedBy: t('check.room.marked_by', { username: mark.markedByUsername, time: formatTime(mark.markedAt) })
   };
+}
+
+function reportLine(report: LatestReport | null, date: CheckDate): string | null {
+  if (!report) return null;
+  const { start, end } = checkWindow(date);
+  const state = reportStateLabel(report.state);
+  return report.reportedAt >= start && report.reportedAt < end
+    ? t('check.report.line', { state, time: formatTime(report.reportedAt) })
+    : t('check.report.line_dated', {
+      state,
+      date: formatWeekdayDate(report.reportedAt),
+      time: formatTime(report.reportedAt)
+    });
 }
 
 export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOptions): void {
@@ -168,6 +184,7 @@ export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOpt
           id: entry.residentId,
           name: t('check.room.resident_name', { familyName: entry.familyName, firstName: entry.firstName }),
           mark: entry.mark ? savedMarkView(entry.mark) : null,
+          reportLine: reportLine(entry.latestReport, page.date),
           uncheckedLabel: stateLabels.unchecked(),
           version: entry.mark?.version ?? 0,
           changeTo: other,
@@ -205,6 +222,7 @@ export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOpt
       const residents = rooms.flatMap((room) => room.residents.map((resident) => ({
         ...resident,
         roomName: room.name,
+        reportLine: reportLine(resident.latestReport, date),
         name: t('check.room.resident_name', {
           familyName: resident.familyName,
           firstName: resident.firstName
@@ -240,9 +258,15 @@ export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOpt
               : t('check.overview.complete')
         })),
         uncheckedResidents: residents.filter((resident) => resident.state === null),
-        absentResidents: residents.filter((resident) => resident.state === 'absent'),
+        absentUnreportedResidents: residents.filter(
+          (resident) => resident.state === 'absent' && resident.latestReport?.state !== 'left'
+        ),
+        absentReportedOutResidents: residents.filter(
+          (resident) => resident.state === 'absent' && resident.latestReport?.state === 'left'
+        ),
         uncheckedHeading: t('check.overview.unchecked_heading'),
-        absentHeading: t('check.overview.absent_heading'),
+        absentUnreportedHeading: t('check.overview.absent_unreported'),
+        absentReportedOutHeading: t('check.overview.absent_reported_out'),
         roomLabel: t('check.overview.room_label'),
         done: doneRoom
           ? {
