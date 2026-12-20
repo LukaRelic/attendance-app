@@ -62,6 +62,16 @@ jobs:
     permissions:
       contents: read
       issues: write
-      pull-requests: read
     secrets:
       COPILOT_ASSIGN_TOKEN: ${{ secrets.COPILOT_ASSIGN_TOKEN }}
+
+  watch:
+    if: >-
+      github.event.issue.state == 'open' &&
+      (github.event.label.name == 'agent:claude' || github.event.label.name == 'agent:copilot')
+    uses: LukaRelic/ai-testing/.github/workflows/watch-task.yml@main
+    permissions:
+      actions: write
+      contents: read
+      issues: read
+      pull-requests: read
