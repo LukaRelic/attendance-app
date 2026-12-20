@@ -64,3 +64,38 @@ export function formatDate(date: CheckDate): string {
     year: 'numeric'
   }).format(new Date(Date.UTC(year!, month! - 1, day)));
 }
+
+const VIENNA_UTC_OFFSET_HOURS = [1, 2] as const;
+
+/** The UTC instant of `hour`:00 Vienna time on `date`, across DST changes. */
+export function viennaInstant(date: CheckDate, hour: number): Date {
+  const [year, month, day] = date.split('-').map(Number);
+  for (const offset of VIENNA_UTC_OFFSET_HOURS) {
+    const candidate = new Date(Date.UTC(year!, month! - 1, day, hour - offset));
+    const local = viennaDateTime(candidate);
+    if (local.date === date && local.hour === hour && local.minute === 0) return candidate;
+  }
+  throw new RangeError('No Vienna instant for this date and hour');
+}
+
+/** The window of a check: [06:00 on date, 06:00 on date + 1) in Vienna. */
+export function checkWindow(date: CheckDate): { start: Date; end: Date } {
+  return {
+    start: viennaInstant(date, CHECK_CLOSES_AT_HOUR),
+    end: viennaInstant(addDays(date, 1), CHECK_CLOSES_AT_HOUR)
+  };
+}
+
+const weekdayDateFormatter = new Intl.DateTimeFormat('de-AT', {
+  timeZone: CHECK_TIME_ZONE,
+  weekday: 'short',
+  day: '2-digit',
+  month: '2-digit'
+});
+
+/** Short weekday and date in Vienna, for example "Mo., 11.01.". */
+export function formatWeekdayDate(instant: Date): string {
+  const parts = new Map(weekdayDateFormatter.formatToParts(instant).map((part) => [part.type, part.value]));
+  const weekday = (parts.get('weekday') ?? '').replace(/\.$/, '');
+  return `${weekday}., ${parts.get('day')}.${parts.get('month')}.`;
+}
