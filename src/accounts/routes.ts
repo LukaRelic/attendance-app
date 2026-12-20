@@ -46,7 +46,7 @@ function isRole(value: unknown): value is Role {
 }
 
 /**
- * Who may reset whose password (design section 12). The target must come from
+ * Who may reset whose password (design section 10). The target must come from
  * the database, never from the request.
  */
 export function canResetPassword(
@@ -54,17 +54,12 @@ export function canResetPassword(
   actorId: string,
   target: { id: string; role: Role }
 ): boolean {
-  if (actorId === target.id) return false;
-  if (actor === 'administrator') return true;
-  if (actor === 'educator') return target.role === 'resident';
-  return false;
+  return actor === 'administrator' && actorId !== target.id;
 }
 
 /** The roles whose accounts a user sees in the account list. */
 function visibleRoles(actor: Role): readonly Role[] {
-  if (actor === 'administrator') return ROLES;
-  if (actor === 'educator') return ['resident'];
-  return [];
+  return actor === 'administrator' ? ROLES : [];
 }
 
 const createAccountSchema = {
@@ -92,7 +87,7 @@ export function registerHomeRoute(app: FastifyInstance): void {
     return render(reply, 'home', {
       username: user.username,
       roleName: roleLabel(user.role),
-      showAccountList: user.role === 'administrator' || user.role === 'educator',
+      showAccountList: user.role === 'administrator',
       showCreateAccount: user.role === 'administrator',
       showRoomSetup: user.role === 'administrator',
       showCheck: user.role === 'educator'
@@ -103,7 +98,7 @@ export function registerHomeRoute(app: FastifyInstance): void {
 export function registerAccountRoutes(app: FastifyInstance, options: AccountRouteOptions): void {
   const { pool } = options;
 
-  app.get('/accounts', { config: { access: ['administrator', 'educator'] } }, async (_request, reply) => {
+  app.get('/accounts', { config: { access: ['administrator'] } }, async (_request, reply) => {
     const user = requireUser(reply);
     const accounts = await listAccounts(pool, visibleRoles(user.role));
     return render(reply, 'accounts', {
@@ -200,7 +195,7 @@ export function registerAccountRoutes(app: FastifyInstance, options: AccountRout
 
   app.post<{ Params: { id: string } }>(
     '/accounts/:id/password-reset',
-    { config: { access: ['administrator', 'educator'] } },
+    { config: { access: ['administrator'] } },
     async (request, reply) => {
       const user = requireUser(reply);
       const notFound = () => render(reply.code(404), 'error', {

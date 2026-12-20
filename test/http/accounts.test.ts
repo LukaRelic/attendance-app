@@ -72,7 +72,7 @@ void test('account pages', async (t) => {
     const educatorHome = await get(app, '/', educatorSession.cookies);
     assert.equal(educatorHome.statusCode, 200);
     assert.match(educatorHome.body, /Ihre Rolle: Erzieher\/in/);
-    assert.match(educatorHome.body, /href="\/accounts"/);
+    assert.doesNotMatch(educatorHome.body, /href="\/accounts/);
     assert.doesNotMatch(educatorHome.body, /href="\/accounts\/new"/);
 
     const residentHome = await get(app, '/', residentSession.cookies);
@@ -180,7 +180,7 @@ void test('account pages', async (t) => {
     }
   });
 
-  await t.test('administrators see every account, educators only residents', async () => {
+  await t.test('only administrators see the account list', async () => {
     const adminList = await get(app, '/accounts', adminSession.cookies);
     assert.equal(adminList.statusCode, 200);
     for (const name of ['admin.anna', 'erz.emil', 'bew.berta', 'neu.administrator', 'neu.educator']) {
@@ -191,13 +191,10 @@ void test('account pages', async (t) => {
     assert.ok(adminList.body.includes(`/accounts/${educator.id}/password-reset`));
 
     const educatorList = await get(app, '/accounts', educatorSession.cookies);
-    assert.equal(educatorList.statusCode, 200);
-    assert.ok(educatorList.body.includes('<td>bew.berta</td>'));
-    assert.ok(educatorList.body.includes(`/accounts/${resident.id}/password-reset`));
-    for (const name of ['admin.anna', 'erz.emil', 'neu.administrator', 'neu.educator']) {
+    assert.equal(educatorList.statusCode, 403);
+    for (const name of ['admin.anna', 'erz.emil', 'bew.berta', 'neu.administrator', 'neu.educator']) {
       assert.ok(!educatorList.body.includes(name), name);
     }
-    assert.doesNotMatch(educatorList.body, /Administrator\/in|Erzieher\/in/);
   });
 });
 
@@ -209,7 +206,6 @@ void test('password reset', async (t) => {
   const admin = await createUser(pool, { username: 'admin.rita', role: 'administrator' });
   const educator = await createUser(pool, { username: 'erz.rolf', role: 'educator' });
   const adminSession = await login(app, admin.username, admin.password);
-  const educatorSession = await login(app, educator.username, educator.password);
 
   async function resetAndCheck(
     actor: TestUser,
@@ -252,14 +248,14 @@ void test('password reset', async (t) => {
     await resetAndCheck(admin, adminSession, target);
   });
 
-  await t.test('an educator resets a resident, and all sessions of the resident end', async () => {
+  await t.test('an administrator resets a resident, and all sessions of the resident end', async () => {
     const target = await createUser(pool, { username: 'bew.ziel', role: 'resident' });
     const deviceOne = await login(app, target.username, target.password);
     const deviceTwo = await login(app, target.username, target.password);
     assert.equal((await get(app, '/', deviceOne.cookies)).statusCode, 200);
     assert.equal((await get(app, '/', deviceTwo.cookies)).statusCode, 200);
 
-    await resetAndCheck(educator, educatorSession, target);
+    await resetAndCheck(admin, adminSession, target);
 
     for (const device of [deviceOne, deviceTwo]) {
       const response = await get(app, '/', device.cookies);
@@ -285,12 +281,16 @@ void test('password reset', async (t) => {
 
   await t.test('resetting the own account gets 403', async () => {
     const before = await pool.query('SELECT password_hash FROM users WHERE id = $1', [admin.id]);
+    const targetBefore = await pool.query('SELECT password_hash FROM users WHERE id = $1', [educator.id]);
     const response = await postForm(app, `/accounts/${admin.id}/password-reset`, adminSession.cookies, {
-      _csrf: adminSession.csrfToken
+      _csrf: adminSession.csrfToken,
+      id: educator.id
     });
     assert.equal(response.statusCode, 403);
     const after = await pool.query('SELECT password_hash FROM users WHERE id = $1', [admin.id]);
     assert.deepEqual(after.rows, before.rows);
+    const targetAfter = await pool.query('SELECT password_hash FROM users WHERE id = $1', [educator.id]);
+    assert.deepEqual(targetAfter.rows, targetBefore.rows);
     assert.equal((await get(app, '/', adminSession.cookies)).statusCode, 200);
   });
 });

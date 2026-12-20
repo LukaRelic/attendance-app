@@ -8,7 +8,7 @@ const TARGET_ID = '00000000-0000-4000-8000-000000000002';
 
 const expected: Record<Role, Record<Role, boolean>> = {
   administrator: { administrator: true, educator: true, resident: true },
-  educator: { administrator: false, educator: false, resident: true },
+  educator: { administrator: false, educator: false, resident: false },
   resident: { administrator: false, educator: false, resident: false }
 };
 
