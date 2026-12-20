@@ -77,15 +77,14 @@ const createAccountSchema = {
   }
 } as const;
 
-export function registerAccountRoutes(app: FastifyInstance, options: AccountRouteOptions): void {
-  const { pool } = options;
+function requireUser(reply: FastifyReply) {
+  const user = reply.request.user;
+  if (!user) throw new Error('Access check let a request without a user through');
+  return user;
+}
 
-  function requireUser(reply: FastifyReply) {
-    const user = reply.request.user;
-    if (!user) throw new Error('Access check let a request without a user through');
-    return user;
-  }
-
+// The start page needs no database, so buildApp registers it even without a pool.
+export function registerHomeRoute(app: FastifyInstance): void {
   app.get('/', { config: { access: ALL_ROLES } }, async (_request, reply) => {
     const user = requireUser(reply);
     return render(reply, 'home', {
@@ -95,6 +94,10 @@ export function registerAccountRoutes(app: FastifyInstance, options: AccountRout
       showCreateAccount: user.role === 'administrator'
     });
   });
+}
+
+export function registerAccountRoutes(app: FastifyInstance, options: AccountRouteOptions): void {
+  const { pool } = options;
 
   app.get('/accounts', { config: { access: ['administrator', 'educator'] } }, async (_request, reply) => {
     const user = requireUser(reply);

@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import type { Writable } from 'node:stream';
 import type { Pool } from 'pg';
 import type { Config } from '../config.ts';
-import { registerAccountRoutes } from '../accounts/routes.ts';
+import { registerAccountRoutes, registerHomeRoute } from '../accounts/routes.ts';
 import { registerAuthRoutes } from '../auth/routes.ts';
 import { installAccessControl } from './access.ts';
 import { installSecurity } from './security.ts';
@@ -46,6 +46,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.get('/static/app.css', { config: { access: 'public' } }, (_request, reply) => {
     return reply.type('text/css; charset=utf-8').send(stylesheet);
   });
+
+  registerHomeRoute(app);
 
   if (options.pool) {
     registerAuthRoutes(app, { config: options.config, pool: options.pool });
