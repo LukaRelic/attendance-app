@@ -9,6 +9,7 @@ import type { Config } from '../config.ts';
 import { registerAccountRoutes, registerHomeRoute } from '../accounts/routes.ts';
 import { registerAuthRoutes } from '../auth/routes.ts';
 import { registerCheckRoutes } from '../check/routes.ts';
+import { registerPresenceRoutes } from '../presence/routes.ts';
 import { registerRoomRoutes } from '../rooms/routes.ts';
 import { installAccessControl } from './access.ts';
 import { installSecurity } from './security.ts';
@@ -57,7 +58,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     registerAuthRoutes(app, { config: options.config, pool: options.pool });
     registerAccountRoutes(app, { pool: options.pool });
     registerRoomRoutes(app, { pool: options.pool });
-    registerCheckRoutes(app, { pool: options.pool, now: options.now ?? (() => new Date()) });
+    const now = options.now ?? (() => new Date());
+    registerCheckRoutes(app, { pool: options.pool, now });
+    registerPresenceRoutes(app, { pool: options.pool, now });
   }
 
   options.registerRoutes?.(app);

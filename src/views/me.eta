@@ -1,0 +1,27 @@
+<% layout('layout') %>
+<h1><%= it.heading %></h1>
+<h2><%= it.currentHeading %></h2>
+<% if (it.status) { %>
+<p class="me-status me-status-<%= it.status.source %>"><strong><%= it.status.stateLabel %></strong>, <%= it.status.sourceLabel %>, <%= it.status.when %></p>
+<% } else { %>
+<p class="me-status me-status-none"><%= it.noReport %></p>
+<% } %>
+<div class="report-actions">
+<% for (const action of it.actions) { %>
+  <form class="report-form" method="post" action="/me/report">
+    <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+    <input type="hidden" name="state" value="<%= action.state %>">
+    <button class="report-button" type="submit"><%= action.label %></button>
+  </form>
+<% } %>
+</div>
+<h2><%= it.historyHeading %></h2>
+<% if (it.history.length === 0) { %>
+<p class="report-history-empty"><%= it.historyEmpty %></p>
+<% } else { %>
+<ul class="report-history">
+<% for (const entry of it.history) { %>
+  <li><%= entry.date %>, <%= entry.time %>: <%= entry.stateLabel %>, <%= entry.sourceLabel %></li>
+<% } %>
+</ul>
+<% } %>

@@ -2,5 +2,28 @@
   "states": {
     "left": "außer Haus",
     "returned": "zurück im Haus"
+  },
+  "me": {
+    "title": "Mein Status",
+    "heading": "Mein Status",
+    "no_report": "Noch keine Meldung",
+    "current": "Aktueller Stand"
+  },
+  "source": {
+    "self": "selbst gemeldet",
+    "verified": "von Erzieher/in bestätigt"
+  },
+  "actions": {
+    "leave": "Ich gehe",
+    "return": "Ich bin zurück"
+  },
+  "history": {
+    "heading": "Meine Meldungen der letzten 7 Tage",
+    "empty": "In den letzten 7 Tagen gibt es keine Meldungen."
+  },
+  "errors": {
+    "invalid_state": "Diese Meldung ist ungültig. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
+    "rate_limited": "Zu viele Meldungen innerhalb einer Stunde. Es wurde nichts gespeichert. Bitte versuchen Sie es später erneut.",
+    "no_resident": "Zu diesem Konto gibt es keinen Eintrag als Bewohner/in."
   }
 }
