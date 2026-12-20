@@ -1,0 +1,34 @@
+name: Spec
+description: Describe a change that an agent can implement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Agents see only what you write here and in the code. To start Claude, a maintainer adds the `agent:claude` label after reading the issue.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should change, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Results a test or reviewer can check.
+      placeholder: |
+        - [ ] GET /version returns 200 with the package version
+        - [ ] Other methods return 405
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What should the agent leave alone?
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Relevant files, links or constraints.

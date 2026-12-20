@@ -1,0 +1,36 @@
+name: Agent review
+
+# Looks after the agents' pull requests until they are merged. It runs whenever
+# something they wait for has finished. The schedule catches what sends no event,
+# such as Copilot finishing, and retries after a usage limit.
+on:
+  workflow_run:
+    workflows: [CI, Agent router]
+    types: [completed]
+  schedule:
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+
+# One at a time. A newer run replaces a waiting one, which is fine because every
+# run looks at all pull requests.
+concurrency:
+  group: agent-review
+
+permissions: {}
+
+jobs:
+  review:
+    uses: LukaRelic/ai-testing/.github/workflows/cross-review.yml@main
+    with:
+      # This application handles personal data, so a person merges everything.
+      auto-merge: false
+    permissions:
+      actions: write
+      checks: read
+      contents: write
+      issues: write
+      pull-requests: write
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      COPILOT_ASSIGN_TOKEN: ${{ secrets.COPILOT_ASSIGN_TOKEN }}

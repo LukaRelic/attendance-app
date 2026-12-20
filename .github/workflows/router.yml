@@ -1,0 +1,67 @@
+name: Agent router
+
+# Adding a label to an issue hands it to an agent:
+#   agent:plan     Claude writes an OpenSpec plan for it
+#   agent:claude   Claude implements it in GitHub Actions
+#   agent:copilot  Copilot's cloud agent implements it
+#
+# Merging a plan, or closing one of its tasks, starts the tasks that are ready.
+on:
+  issues:
+    types: [labeled, closed]
+  push:
+    branches: [main]
+    paths: ['openspec/changes/**']
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: agent-${{ github.event.label.name || github.event_name }}-${{ github.event.issue.number || github.run_id }}
+
+jobs:
+  plan:
+    if: github.event.label.name == 'agent:plan' && github.event.issue.state == 'open'
+    uses: LukaRelic/ai-testing/.github/workflows/claude-plan.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      id-token: write
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  tasks:
+    if: >-
+      github.event_name != 'issues' ||
+      (github.event.action == 'closed' && contains(github.event.issue.labels.*.name, 'plan-task'))
+    uses: LukaRelic/ai-testing/.github/workflows/plan-tasks.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    secrets:
+      COPILOT_ASSIGN_TOKEN: ${{ secrets.COPILOT_ASSIGN_TOKEN }}
+
+  claude:
+    if: github.event.label.name == 'agent:claude' && github.event.issue.state == 'open'
+    uses: LukaRelic/ai-testing/.github/workflows/claude-implement.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      id-token: write
+    secrets:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+  copilot:
+    if: github.event.label.name == 'agent:copilot' && github.event.issue.state == 'open'
+    uses: LukaRelic/ai-testing/.github/workflows/copilot-assign.yml@main
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    secrets:
+      COPILOT_ASSIGN_TOKEN: ${{ secrets.COPILOT_ASSIGN_TOKEN }}

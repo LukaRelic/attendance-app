@@ -1,0 +1,12 @@
+name: Set up the project
+description: Install what the project needs to run its checks. CI and the agents share this.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+    - run: npm ci
+      shell: bash

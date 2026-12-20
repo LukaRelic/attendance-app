@@ -1,0 +1,24 @@
+name: Idea
+description: Describe an application or a larger feature for the planner to break down
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Claude turns this into a plan for you to approve. To start, a maintainer adds the `agent:plan` label after reading the issue.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What do you want to build?
+      description: Who is it for, and what should they be able to do?
+    validations:
+      required: true
+  - type: textarea
+    id: first-version
+    attributes:
+      label: First version
+      description: What must work first, and what can wait?
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints
+      description: Technology, hosting, budget, services or data it must use or avoid. Say "you decide" where you have no preference.
