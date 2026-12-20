@@ -5,6 +5,7 @@ import { migrate } from '../../src/db/migrate.ts';
 
 export interface TestDatabase {
   pool: ReturnType<typeof createPool>;
+  connectionString: string;
   close: () => Promise<void>;
 }
 
@@ -18,6 +19,8 @@ export function createTestDatabase(): Promise<TestDatabase> {
 async function createIsolatedDatabase(databaseUrl: string): Promise<TestDatabase> {
   const schema = `t_${randomBytes(8).toString('hex')}`;
   const adminPool = createPool(databaseUrl);
+  const scopedUrl = new URL(databaseUrl);
+  scopedUrl.searchParams.set('options', `-c search_path=${schema}`);
   let pool: ReturnType<typeof createPool> | undefined;
 
   try {
@@ -40,6 +43,7 @@ async function createIsolatedDatabase(databaseUrl: string): Promise<TestDatabase
   let closed = false;
   return {
     pool,
+    connectionString: scopedUrl.toString(),
     close: async () => {
       if (closed) return;
       closed = true;

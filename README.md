@@ -32,6 +32,27 @@ npm run migrate
 npm run check
 ```
 
+## First administrator
+
+On the server, run the command by hand in an interactive terminal, never from a deploy script or CI:
+
+```sh
+npm run create-admin -- <username>
+```
+
+The temporary password is printed once. Change it at first login within 24 hours; it expires after that.
+
+If the first administrator's temporary password expires before it is used, an operator with database access can remove that unused account and run the command again:
+
+```sql
+DELETE FROM users
+WHERE role = 'administrator'
+  AND must_change_password
+  AND temp_password_used_at IS NULL;
+```
+
+The existing audit entries remain.
+
 Start the application with:
 
 ```sh
