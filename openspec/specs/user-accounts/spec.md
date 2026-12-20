@@ -91,11 +91,11 @@ The command SHALL refuse to run when its standard output is not an interactive t
 - **THEN** nothing changes and the command fails
 
 ### Requirement: Who may reset a password
-Administrators SHALL be able to reset the password of any other account. Educators SHALL be able to reset the passwords of residents only. Residents SHALL NOT reset any password. The server SHALL enforce this for every request.
+Only administrators SHALL be able to reset passwords, for any account other than their own. Educators and residents SHALL NOT reset any password. The server SHALL enforce this for every request. This reverses the stage 1 decision that educators may reset residents' passwords.
 
 #### Scenario: Educator resets a resident
-- **WHEN** an educator resets the password of a resident
-- **THEN** the reset succeeds and the response shows the new temporary password once
+- **WHEN** an educator sends a reset request for a resident's account
+- **THEN** the server responds with 403, the resident's password, temporary password state and sessions are unchanged, and `access.denied` is recorded
 
 #### Scenario: Educator tries to reset an educator
 - **WHEN** an educator sends a reset request for another educator's account
@@ -110,8 +110,8 @@ Administrators SHALL be able to reset the password of any other account. Educato
 - **THEN** the server responds with 403 and nothing changes
 
 #### Scenario: Administrator resets an educator
-- **WHEN** an administrator resets the password of an educator or another administrator
-- **THEN** the reset succeeds
+- **WHEN** an administrator resets the password of a resident, an educator or another administrator
+- **THEN** the reset succeeds and the response shows the new temporary password once
 
 #### Scenario: Own account
 - **WHEN** a user sends a reset request for their own account
@@ -121,20 +121,28 @@ Administrators SHALL be able to reset the password of any other account. Educato
 A reset SHALL replace the password with a new temporary password, end every existing session of the target account, and be recorded in the audit log.
 
 #### Scenario: Sessions ended
-- **WHEN** a resident is logged in on two devices and an educator resets the resident's password
+- **WHEN** a resident is logged in on two devices and an administrator resets the resident's password
 - **THEN** both sessions stop working and the next request from either device is sent to the login page
 
 #### Scenario: Old password stops working
 - **WHEN** a password has been reset
 - **THEN** logging in with the previous password fails
 
-### Requirement: Educators see residents only in the account list
-The account list SHALL show administrators every account and educators only resident accounts. Residents SHALL NOT see the list.
+### Requirement: Only administrators see the account list
+The account list SHALL be open to administrators only and SHALL show them every account. Educators and residents SHALL get 403 and the refusal SHALL be recorded as refused access. The start page SHALL link to the list for administrators only.
 
-#### Scenario: Educator lists accounts
-- **WHEN** an educator opens the account list
-- **THEN** it shows resident accounts only, and no educator or administrator accounts
+#### Scenario: Administrator lists accounts
+- **WHEN** an administrator opens the account list
+- **THEN** it shows administrator, educator and resident accounts
+
+#### Scenario: Educator opens the list
+- **WHEN** an educator requests the account list
+- **THEN** the server responds with 403, shows no account data, and `access.denied` is recorded
 
 #### Scenario: Resident opens the list
 - **WHEN** a resident requests the account list
 - **THEN** the server responds with 403
+
+#### Scenario: No link for educators
+- **WHEN** an educator opens the start page
+- **THEN** it has no link to the account list
