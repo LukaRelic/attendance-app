@@ -1,9 +1,12 @@
 import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
+import fastifyCookie from '@fastify/cookie';
+import fastifyFormbody from '@fastify/formbody';
 import { readFile } from 'node:fs/promises';
 import type { Writable } from 'node:stream';
 import type { Pool } from 'pg';
 import type { Config } from '../config.ts';
+import { registerAuthRoutes } from '../auth/routes.ts';
 import { installAccessControl } from './access.ts';
 import { render } from './render.ts';
 import { installSecurity } from './security.ts';
@@ -20,6 +23,7 @@ export interface AppOptions {
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
+    trustProxy: options.config.trustProxy,
     logger: {
       ...(options.logStream ? { stream: options.logStream } : {}),
       serializers: {
@@ -34,7 +38,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     }
   });
 
-  installAccessControl(app);
+  await app.register(fastifyCookie);
+  await app.register(fastifyFormbody);
+
+  installAccessControl(app, { config: options.config, pool: options.pool });
   installSecurity(app, options.config);
 
   app.get('/', { config: { access: 'public' } }, async (_request, reply) =>
@@ -43,6 +50,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.get('/static/app.css', { config: { access: 'public' } }, (_request, reply) => {
     return reply.type('text/css; charset=utf-8').send(stylesheet);
   });
+
+  if (options.pool) registerAuthRoutes(app, { config: options.config, pool: options.pool });
 
   options.registerRoutes?.(app);
   return app;

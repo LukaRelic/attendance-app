@@ -22,7 +22,17 @@ export function installSecurity(app: FastifyInstance, config: Config): void {
     return payload;
   });
 
-  app.setErrorHandler(async (_error, request, reply) => {
+  app.setErrorHandler(async (error, request, reply) => {
+    const statusCode = typeof error === 'object' && error !== null && 'statusCode' in error
+      ? error.statusCode
+      : undefined;
+    if (typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500) {
+      // Malformed or oversized input, or a failed schema: no request data in the answer.
+      return render(reply.code(400), 'error', {
+        title: t('common.bad_request.title'),
+        message: t('common.bad_request.message')
+      });
+    }
     request.log.error('Unexpected request error');
     return render(reply.code(500), 'error', {
       title: t('common.error.title'),

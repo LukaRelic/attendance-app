@@ -9,6 +9,27 @@ body {
   background: #f5f6f7;
 }
 
+nav {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 48rem;
+  margin: 1rem auto 0;
+}
+
+nav form {
+  margin: 0;
+}
+
+label {
+  display: block;
+}
+
+.error {
+  color: #a50e0e;
+}
+
 main {
   max-width: 48rem;
   margin: 3rem auto;
