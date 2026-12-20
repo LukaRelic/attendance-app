@@ -9,6 +9,8 @@ import { render } from './render.ts';
 import { installSecurity } from './security.ts';
 import { t } from '../i18n/index.ts';
 
+const stylesheet = await readFile(new URL('../public/app.css', import.meta.url));
+
 export interface AppOptions {
   config: Config;
   pool?: Pool;
@@ -38,8 +40,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.get('/', { config: { access: 'public' } }, async (_request, reply) =>
     render(reply, 'home', { name: t('common.home.guest') }));
 
-  app.get('/static/app.css', { config: { access: 'public' } }, async (_request, reply) => {
-    const stylesheet = await readFile(new URL('../public/app.css', import.meta.url));
+  app.get('/static/app.css', { config: { access: 'public' } }, (_request, reply) => {
     return reply.type('text/css; charset=utf-8').send(stylesheet);
   });
 
