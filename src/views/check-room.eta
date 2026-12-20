@@ -28,6 +28,9 @@
 <% } else { %>
     <p class="resident-state resident-state-unchecked"><%= resident.uncheckedLabel %></p>
 <% } %>
+<% if (resident.reportLine) { %>
+    <p><span class="report"><%= resident.reportLine %></span></p>
+<% } %>
 <% if (resident.notice) { %>
     <p class="notice" role="alert"><%= resident.notice %></p>
 <% } %>
