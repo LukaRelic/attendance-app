@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { recordAudit, recordRefusal } from '../audit/audit.ts';
 import { withTransaction } from '../db/pool.ts';
 import { render } from '../http/render.ts';
+import { UUID_PATTERN } from '../http/ids.ts';
 import { t } from '../i18n/index.ts';
 import {
   InvalidUsernameError,
@@ -27,8 +28,6 @@ interface CreateAccountBody {
 }
 
 const ALL_ROLES: readonly Role[] = ['administrator', 'educator', 'resident'];
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 const roleLabels: Record<Role, () => string> = {
   administrator: () => t('accounts.roles.administrator'),
   educator: () => t('accounts.roles.educator'),

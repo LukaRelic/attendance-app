@@ -15,7 +15,11 @@ export type AuditAction =
   | 'login.failed'
   | 'login.rate_limited'
   | 'logout'
-  | 'access.denied';
+  | 'access.denied'
+  | 'room.created'
+  | 'resident.created'
+  | 'resident.moved'
+  | 'attendance.corrected';
 
 export interface AuditEntry {
   action: AuditAction;

@@ -8,6 +8,8 @@ import type { Pool } from 'pg';
 import type { Config } from '../config.ts';
 import { registerAccountRoutes, registerHomeRoute } from '../accounts/routes.ts';
 import { registerAuthRoutes } from '../auth/routes.ts';
+import { registerCheckRoutes } from '../check/routes.ts';
+import { registerRoomRoutes } from '../rooms/routes.ts';
 import { installAccessControl } from './access.ts';
 import { installSecurity } from './security.ts';
 
@@ -16,6 +18,7 @@ const stylesheet = await readFile(new URL('../public/app.css', import.meta.url))
 export interface AppOptions {
   config: Config;
   pool?: Pool;
+  now?: () => Date;
   logStream?: Writable;
   registerRoutes?: (app: FastifyInstance) => void;
 }
@@ -53,6 +56,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   if (options.pool) {
     registerAuthRoutes(app, { config: options.config, pool: options.pool });
     registerAccountRoutes(app, { pool: options.pool });
+    registerRoomRoutes(app, { pool: options.pool });
+    registerCheckRoutes(app, { pool: options.pool, now: options.now ?? (() => new Date()) });
   }
 
   options.registerRoutes?.(app);
