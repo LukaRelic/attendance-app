@@ -1,0 +1,14 @@
+{
+  "layout": {
+    "title": "Anwesenheit"
+  },
+  "home": {
+    "heading": "Willkommen, {name}",
+    "guest": "Gast",
+    "description": "Die Anwesenheitsverwaltung wird vorbereitet."
+  },
+  "error": {
+    "title": "Fehler",
+    "message": "Ein unerwarteter Fehler ist aufgetreten."
+  }
+}
