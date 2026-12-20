@@ -1,28 +1,8 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:net';
-import type { AddressInfo } from 'node:net';
 import test from 'node:test';
-import { chromium } from 'playwright-core';
-import type { Browser } from 'playwright-core';
 import { createAccount } from '../../src/accounts/repository.ts';
 import { buildTestApp, createUser } from '../helpers/app.ts';
-
-/** Uses an installed browser, so nothing has to be downloaded. */
-async function launchBrowser(): Promise<Browser> {
-  try {
-    return await chromium.launch({ channel: 'chrome' });
-  } catch {
-    return chromium.launch({ channel: 'msedge' });
-  }
-}
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
-  await new Promise((resolve) => server.close(resolve));
-  return port;
-}
+import { freePort, launchBrowser } from '../helpers/browser.ts';
 
 // The other tests build requests themselves, so they can't notice when the
 // headers a browser really sends make the server refuse every form.
