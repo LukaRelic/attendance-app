@@ -1,0 +1,56 @@
+{
+  "roles": {
+    "administrator": "Administrator/in",
+    "educator": "Erzieher/in",
+    "resident": "Bewohner/in"
+  },
+  "home": {
+    "role": "Ihre Rolle: {role}",
+    "list_link": "Konten anzeigen",
+    "new_link": "Neues Konto anlegen"
+  },
+  "list": {
+    "title": "Konten",
+    "heading": "Konten",
+    "username": "Benutzername",
+    "role": "Rolle",
+    "actions": "Aktionen",
+    "reset_submit": "Passwort zurücksetzen",
+    "own_account": "Eigenes Konto",
+    "empty": "Es sind keine Konten vorhanden.",
+    "new_link": "Neues Konto anlegen"
+  },
+  "new": {
+    "title": "Neues Konto",
+    "heading": "Neues Konto anlegen",
+    "username": "Benutzername",
+    "username_rules": "3 bis 32 Zeichen: Kleinbuchstaben a bis z, Ziffern, Punkt, Bindestrich und Unterstrich.",
+    "role": "Rolle",
+    "submit": "Konto anlegen",
+    "errors": {
+      "invalid_input": "Die Angaben sind ungültig. Bitte füllen Sie das Formular erneut aus.",
+      "invalid_username": "Der Benutzername ist ungültig. Erlaubt sind 3 bis 32 Zeichen: Kleinbuchstaben a bis z, Ziffern, Punkt, Bindestrich und Unterstrich.",
+      "username_taken": "Dieser Benutzername ist bereits vergeben. Es wurde kein Konto angelegt.",
+      "invalid_role": "Bitte wählen Sie eine gültige Rolle. Es wurde kein Konto angelegt."
+    }
+  },
+  "created": {
+    "title": "Konto angelegt",
+    "heading": "Konto angelegt",
+    "message": "Das Konto {username} mit der Rolle {role} wurde angelegt."
+  },
+  "reset": {
+    "title": "Passwort zurückgesetzt",
+    "heading": "Passwort zurückgesetzt",
+    "message": "Das Passwort des Kontos {username} wurde zurückgesetzt. Alle Sitzungen dieses Kontos wurden beendet."
+  },
+  "temporary": {
+    "label": "Temporäres Passwort",
+    "notice": "Dieses Passwort wird nur jetzt angezeigt. Es gilt für eine einzige Anmeldung und nur 24 Stunden. Danach muss ein neues Passwort festgelegt werden.",
+    "back": "Zur Kontenliste"
+  },
+  "not_found": {
+    "title": "Nicht gefunden",
+    "message": "Dieses Konto gibt es nicht."
+  }
+}

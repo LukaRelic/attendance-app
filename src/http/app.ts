@@ -6,11 +6,10 @@ import { readFile } from 'node:fs/promises';
 import type { Writable } from 'node:stream';
 import type { Pool } from 'pg';
 import type { Config } from '../config.ts';
+import { registerAccountRoutes } from '../accounts/routes.ts';
 import { registerAuthRoutes } from '../auth/routes.ts';
 import { installAccessControl } from './access.ts';
-import { render } from './render.ts';
 import { installSecurity } from './security.ts';
-import { t } from '../i18n/index.ts';
 
 const stylesheet = await readFile(new URL('../public/app.css', import.meta.url));
 
@@ -44,14 +43,14 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   installAccessControl(app, { config: options.config, pool: options.pool });
   installSecurity(app, options.config);
 
-  app.get('/', { config: { access: 'public' } }, async (_request, reply) =>
-    render(reply, 'home', { name: t('common.home.guest') }));
-
   app.get('/static/app.css', { config: { access: 'public' } }, (_request, reply) => {
     return reply.type('text/css; charset=utf-8').send(stylesheet);
   });
 
-  if (options.pool) registerAuthRoutes(app, { config: options.config, pool: options.pool });
+  if (options.pool) {
+    registerAuthRoutes(app, { config: options.config, pool: options.pool });
+    registerAccountRoutes(app, { pool: options.pool });
+  }
 
   options.registerRoutes?.(app);
   return app;
