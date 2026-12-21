@@ -42,5 +42,6 @@ export const RIGHTS_MATRIX: Record<string, TableRights> = {
   sessions: { app: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'], purger: ['SELECT', 'DELETE'] },
   login_failures: { app: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'], purger: ['SELECT', 'DELETE'] },
   known_devices: { app: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'], purger: ['SELECT', 'DELETE'] },
+  retention_periods: { app: ['SELECT'], purger: ['SELECT'] },
   schema_migrations: { app: [], purger: [] }
 };

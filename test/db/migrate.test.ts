@@ -62,7 +62,8 @@ void test('migrate applies each migration once', async (context) => {
   assert.deepEqual(await migrate(pool), [
     '0005_administration_history',
     '0006_end_absence_early',
-    '0007_database_roles'
+    '0007_database_roles',
+    '0008_retention_erasure'
   ]);
   assert.deepEqual(await migrate(pool), []);
   const migrations = await pool.query<{ version: string }>(
@@ -72,7 +73,8 @@ void test('migrate applies each migration once', async (context) => {
     ...previousVersions,
     '0005_administration_history',
     '0006_end_absence_early',
-    '0007_database_roles'
+    '0007_database_roles',
+    '0008_retention_erasure'
   ]);
   const accounts = await pool.query<{ deactivated_at: Date | null }>(
     'SELECT deactivated_at FROM users ORDER BY username'
