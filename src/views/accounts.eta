@@ -11,6 +11,7 @@
     <tr>
       <th scope="col"><%= it.t('accounts.list.username') %></th>
       <th scope="col"><%= it.t('accounts.list.role') %></th>
+      <th scope="col"><%= it.t('accounts.list.status') %></th>
       <th scope="col"><%= it.t('accounts.list.actions') %></th>
     </tr>
   </thead>
@@ -19,14 +20,41 @@
     <tr>
       <td><%= account.username %></td>
       <td><%= account.roleName %></td>
+      <td><%= account.statusName %></td>
       <td>
 <% if (account.own) { %>
         <%= it.t('accounts.list.own_account') %>
-<% } else if (account.canReset) { %>
+<% } else { %>
+<% if (account.canReset) { %>
         <form method="post" action="/accounts/<%= account.id %>/password-reset">
           <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
           <button type="submit"><%= it.t('accounts.list.reset_submit') %></button>
         </form>
+<% } %>
+<% if (account.canDeactivate) { %>
+        <form method="post" action="/accounts/<%= account.id %>/deactivate">
+          <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+          <button type="submit"><%= it.t('accounts.list.deactivate_submit') %></button>
+        </form>
+<% } %>
+<% if (account.roleOptions) { %>
+        <form method="post" action="/accounts/<%= account.id %>/role">
+          <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+          <label for="role-<%= account.id %>"><%= it.t('accounts.list.role_label') %></label>
+          <select id="role-<%= account.id %>" name="role">
+<% for (const option of account.roleOptions) { %>
+            <option value="<%= option.value %>"<% if (option.selected) { %> selected<% } %>><%= option.label %></option>
+<% } %>
+          </select>
+          <button type="submit"><%= it.t('accounts.list.role_submit') %></button>
+        </form>
+<% } %>
+<% if (account.canReactivate) { %>
+        <form method="post" action="/accounts/<%= account.id %>/reactivate">
+          <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+          <button type="submit"><%= it.t('accounts.list.reactivate_submit') %></button>
+        </form>
+<% } %>
 <% } %>
       </td>
     </tr>

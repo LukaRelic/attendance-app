@@ -56,6 +56,8 @@ Sign in as an administrator and open **Zimmer und Bewohner** (`/rooms`) to add r
 
 Only administrators can reset another account's password; users change their own password after logging in.
 
+On the account list (`/accounts`), administrators deactivate and reactivate other accounts and change roles between educator and administrator, and the application always keeps at least one active administrator.
+
 The tests include one in a real browser. It uses an installed Google Chrome, or Microsoft Edge if Chrome is missing, and downloads nothing.
 
 Start the application with:

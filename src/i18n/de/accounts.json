@@ -21,7 +21,28 @@
     "reset_submit": "Passwort zurücksetzen",
     "own_account": "Eigenes Konto",
     "empty": "Es sind keine Konten vorhanden.",
-    "new_link": "Neues Konto anlegen"
+    "new_link": "Neues Konto anlegen",
+    "status": "Status",
+    "status_active": "aktiv",
+    "status_deactivated": "deaktiviert",
+    "deactivate_submit": "Deaktivieren",
+    "reactivate_submit": "Reaktivieren",
+    "role_label": "Neue Rolle",
+    "role_submit": "Rolle ändern"
+  },
+  "errors": {
+    "deactivated": {
+      "title": "Konto deaktiviert",
+      "message": "Dieses Konto ist deaktiviert. Reaktivieren Sie es zuerst. Es wurde nichts geändert."
+    },
+    "last_administrator": {
+      "title": "Letzte/r Administrator/in",
+      "message": "Es muss mindestens ein aktives Administratorkonto bleiben. Es wurde nichts geändert."
+    },
+    "invalid_role": {
+      "title": "Rolle nicht änderbar",
+      "message": "Rollen können nur zwischen Erzieher/in und Administrator/in gewechselt werden. Es wurde nichts geändert."
+    }
   },
   "new": {
     "title": "Neues Konto",

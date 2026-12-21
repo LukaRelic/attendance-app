@@ -16,9 +16,17 @@ import {
 } from './repository.ts';
 import type { Role } from './repository.ts';
 import { isValidUsername, normalizeUsername } from './username.ts';
+import { changeRole, deactivateAccount, reactivateAccount } from './administration.ts';
+import type { AccountChangeResult, RefusalContext } from './administration.ts';
 
 export interface AccountRouteOptions {
   pool: Pool;
+  now: () => Date;
+}
+
+interface ChangeRoleBody {
+  role?: string;
+  _csrf?: string;
 }
 
 interface CreateAccountBody {
@@ -74,6 +82,17 @@ const createAccountSchema = {
   }
 } as const;
 
+const changeRoleSchema = {
+  body: {
+    type: 'object',
+    required: ['role', '_csrf'],
+    properties: {
+      role: { type: 'string', maxLength: 32 },
+      _csrf: { type: 'string', maxLength: 128 }
+    }
+  }
+} as const;
+
 function requireUser(reply: FastifyReply) {
   const user = reply.request.user;
   if (!user) throw new Error('Access check let a request without a user through');
@@ -97,7 +116,7 @@ export function registerHomeRoute(app: FastifyInstance): void {
 }
 
 export function registerAccountRoutes(app: FastifyInstance, options: AccountRouteOptions): void {
-  const { pool } = options;
+  const { pool, now } = options;
 
   app.get('/accounts', { config: { access: ['administrator'] } }, async (_request, reply) => {
     const user = requireUser(reply);
@@ -105,15 +124,121 @@ export function registerAccountRoutes(app: FastifyInstance, options: AccountRout
     return render(reply, 'accounts', {
       title: t('accounts.list.title'),
       showCreateAccount: user.role === 'administrator',
-      accounts: accounts.map((account) => ({
-        id: account.id,
-        username: account.username,
-        roleName: roleLabel(account.role),
-        own: account.id === user.id,
-        canReset: canResetPassword(user.role, user.id, account)
-      }))
+      accounts: accounts.map((account) => {
+        const own = account.id === user.id;
+        const active = account.deactivatedAt === null;
+        const administers = user.role === 'administrator' && !own;
+        return {
+          id: account.id,
+          username: account.username,
+          roleName: roleLabel(account.role),
+          statusName: active ? t('accounts.list.status_active') : t('accounts.list.status_deactivated'),
+          own,
+          canReset: active && canResetPassword(user.role, user.id, account),
+          canDeactivate: administers && active,
+          canReactivate: administers && !active,
+          roleOptions: administers && active && ACCOUNT_FORM_ROLES.includes(account.role)
+            ? ACCOUNT_FORM_ROLES.map((role) => ({
+              value: role,
+              label: roleLabel(role),
+              selected: role === account.role
+            }))
+            : null
+        };
+      })
     });
   });
+
+  function renderError(reply: FastifyReply, statusCode: number, key: 'not_found' | 'forbidden' | 'deactivated' | 'last_administrator' | 'invalid_role'): FastifyReply {
+    const texts = {
+      not_found: () => ({ title: t('accounts.not_found.title'), message: t('accounts.not_found.message') }),
+      forbidden: () => ({ title: t('common.forbidden.title'), message: t('common.forbidden.message') }),
+      deactivated: () => ({ title: t('accounts.errors.deactivated.title'), message: t('accounts.errors.deactivated.message') }),
+      last_administrator: () => ({
+        title: t('accounts.errors.last_administrator.title'),
+        message: t('accounts.errors.last_administrator.message')
+      }),
+      invalid_role: () => ({ title: t('accounts.errors.invalid_role.title'), message: t('accounts.errors.invalid_role.message') })
+    };
+    return render(reply.code(statusCode), 'error', texts[key]());
+  }
+
+  function answerChange(reply: FastifyReply, result: AccountChangeResult): FastifyReply {
+    switch (result.kind) {
+      case 'changed':
+      case 'unchanged':
+        return reply.redirect('/accounts', 303);
+      case 'not_found':
+        return renderError(reply, 404, 'not_found');
+      case 'own_account':
+      case 'actor_inactive':
+        return renderError(reply, 403, 'forbidden');
+      case 'target_deactivated':
+        return renderError(reply, 409, 'deactivated');
+      case 'last_administrator':
+        return renderError(reply, 409, 'last_administrator');
+      case 'invalid_role':
+        return renderError(reply, 400, 'invalid_role');
+    }
+  }
+
+  function refusalContext(request: { method: string; routeOptions: { url?: string } }): RefusalContext {
+    return { method: request.method, route: request.routeOptions.url ?? '' };
+  }
+
+  // For these three routes only `_csrf` (read by the CSRF step) and `role` are
+  // read from the body; every other field is ignored. The target comes from the database.
+  app.post<{ Params: { id: string } }>(
+    '/accounts/:id/deactivate',
+    { config: { access: ['administrator'] } },
+    async (request, reply) => {
+      const user = requireUser(reply);
+      if (!UUID_PATTERN.test(request.params.id)) return renderError(reply, 404, 'not_found');
+      const result = await deactivateAccount(pool, {
+        actorId: user.id,
+        targetId: request.params.id,
+        now: now(),
+        refusal: refusalContext(request)
+      });
+      return answerChange(reply, result);
+    }
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/accounts/:id/reactivate',
+    { config: { access: ['administrator'] } },
+    async (request, reply) => {
+      const user = requireUser(reply);
+      if (!UUID_PATTERN.test(request.params.id)) return renderError(reply, 404, 'not_found');
+      const result = await reactivateAccount(pool, {
+        actorId: user.id,
+        targetId: request.params.id,
+        refusal: refusalContext(request)
+      });
+      return answerChange(reply, result);
+    }
+  );
+
+  app.post<{ Params: { id: string }; Body: ChangeRoleBody }>(
+    '/accounts/:id/role',
+    {
+      config: { access: ['administrator'] },
+      schema: changeRoleSchema,
+      attachValidation: true
+    },
+    async (request, reply) => {
+      const user = requireUser(reply);
+      if (!UUID_PATTERN.test(request.params.id)) return renderError(reply, 404, 'not_found');
+      if (request.validationError) return renderError(reply, 400, 'invalid_role');
+      const result = await changeRole(pool, {
+        actorId: user.id,
+        targetId: request.params.id,
+        role: request.body.role ?? '',
+        refusal: refusalContext(request)
+      });
+      return answerChange(reply, result);
+    }
+  );
 
   function renderNewAccountForm(
     reply: FastifyReply,
@@ -219,6 +344,14 @@ export function registerAccountRoutes(app: FastifyInstance, options: AccountRout
           });
           return { kind: 'forbidden' } as const;
         }
+        // Locked, so that a deactivation committed in the meantime is seen.
+        const current = await client.query<{ deactivated_at: Date | null }>(
+          'SELECT deactivated_at FROM users WHERE id = $1 FOR UPDATE',
+          [target.id]
+        );
+        const locked = current.rows[0];
+        if (!locked) return { kind: 'not_found' } as const;
+        if (locked.deactivated_at !== null) return { kind: 'deactivated' } as const;
         const temporaryPassword = await issueTemporaryPassword(client, target.id);
         await recordAudit(client, {
           action: 'password.reset',
@@ -236,6 +369,7 @@ export function registerAccountRoutes(app: FastifyInstance, options: AccountRout
           message: t('common.forbidden.message')
         });
       }
+      if (outcome.kind === 'deactivated') return renderError(reply, 409, 'deactivated');
 
       reply.header('Cache-Control', 'no-store');
       return render(reply, 'temporary-password', {

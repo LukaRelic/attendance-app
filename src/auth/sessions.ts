@@ -73,7 +73,8 @@ interface SessionRow {
 
 /**
  * Loads a live session and its user in one statement, and marks it as used.
- * The role always comes from the users table, never from the cookie.
+ * The role always comes from the users table, never from the cookie. A session
+ * of a deactivated account is treated like no session.
  */
 export async function loadSession(db: Queryable, token: string): Promise<LoadedSession | null> {
   const result = await db.query<SessionRow>(
@@ -81,6 +82,7 @@ export async function loadSession(db: Queryable, token: string): Promise<LoadedS
      FROM users AS u
      WHERE s.id_hash = $1
        AND u.id = s.user_id
+       AND u.deactivated_at IS NULL
        AND s.last_seen_at > now() - ($2 * interval '1 minute')
        AND s.expires_at > now()
      RETURNING s.id_hash, s.csrf_token, u.id AS user_id, u.username, u.role,

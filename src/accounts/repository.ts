@@ -22,6 +22,8 @@ export interface Account {
   mustChangePassword: boolean;
   tempPasswordExpiresAt: Date | null;
   tempPasswordUsedAt: Date | null;
+  /** When the account was deactivated; null while it is active. */
+  deactivatedAt: Date | null;
 }
 
 interface AccountRow {
@@ -32,6 +34,7 @@ interface AccountRow {
   must_change_password: boolean;
   temp_password_expires_at: Date | null;
   temp_password_used_at: Date | null;
+  deactivated_at: Date | null;
 }
 
 export class InvalidUsernameError extends Error {
@@ -63,7 +66,8 @@ function toAccount(row: AccountRow): Account {
     passwordHash: row.password_hash,
     mustChangePassword: row.must_change_password,
     tempPasswordExpiresAt: row.temp_password_expires_at,
-    tempPasswordUsedAt: row.temp_password_used_at
+    tempPasswordUsedAt: row.temp_password_used_at,
+    deactivatedAt: row.deactivated_at
   };
 }
 
@@ -93,7 +97,7 @@ export async function createAccount(
         (username, role, password_hash, must_change_password, temp_password_expires_at)
        VALUES ($1, $2, $3, true, now() + ($4 * interval '1 millisecond'))
        RETURNING id, username, role, password_hash, must_change_password,
-         temp_password_expires_at, temp_password_used_at`,
+         temp_password_expires_at, temp_password_used_at, deactivated_at`,
       [username, input.role, passwordHash, TEMP_PASSWORD_TTL_MS]
     );
     const row = result.rows[0];
@@ -108,7 +112,7 @@ export async function createAccount(
 export async function findAccountById(db: Queryable, id: string): Promise<Account | null> {
   const result = await db.query<AccountRow>(
     `SELECT id, username, role, password_hash, must_change_password,
-       temp_password_expires_at, temp_password_used_at
+       temp_password_expires_at, temp_password_used_at, deactivated_at
      FROM users WHERE id = $1`,
     [id]
   );
@@ -122,7 +126,7 @@ export async function findAccountByUsername(
 ): Promise<Account | null> {
   const result = await db.query<AccountRow>(
     `SELECT id, username, role, password_hash, must_change_password,
-       temp_password_expires_at, temp_password_used_at
+       temp_password_expires_at, temp_password_used_at, deactivated_at
      FROM users WHERE username = $1`,
     [normalizeUsername(username)]
   );
@@ -133,9 +137,9 @@ export async function findAccountByUsername(
 export async function listAccounts(
   db: Queryable,
   roles: readonly Role[]
-): Promise<Pick<Account, 'id' | 'username' | 'role'>[]> {
-  const result = await db.query<Pick<Account, 'id' | 'username' | 'role'>>(
-    `SELECT id, username, role FROM users
+): Promise<Pick<Account, 'id' | 'username' | 'role' | 'deactivatedAt'>[]> {
+  const result = await db.query<Pick<Account, 'id' | 'username' | 'role' | 'deactivatedAt'>>(
+    `SELECT id, username, role, deactivated_at AS "deactivatedAt" FROM users
      WHERE role = ANY($1::text[]) ORDER BY username`,
     [roles]
   );
