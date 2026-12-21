@@ -63,6 +63,34 @@ export async function createRoom(
   }
 }
 
+export type UpdateResult = { kind: 'updated' } | { kind: 'unchanged' } | { kind: 'not_found' };
+
+export async function updateRoom(
+  db: Queryable,
+  id: string,
+  input: { name: string; position: number }
+): Promise<UpdateResult> {
+  const current = await db.query<Room>(
+    'SELECT id, name, position FROM rooms WHERE id = $1 FOR UPDATE',
+    [id]
+  );
+  const room = current.rows[0];
+  if (!room) return { kind: 'not_found' };
+  if (room.name === input.name && room.position === input.position) return { kind: 'unchanged' };
+
+  try {
+    await db.query(
+      'UPDATE rooms SET name = $2, position = $3 WHERE id = $1',
+      [id, input.name, input.position]
+    );
+  } catch (error) {
+    if (isUniqueConflict(error, 'rooms_name_key')) throw new RoomNameTakenError();
+    if (isUniqueConflict(error, 'rooms_position_key')) throw new RoomPositionTakenError();
+    throw error;
+  }
+  return { kind: 'updated' };
+}
+
 export async function findRoomById(db: Queryable, id: string): Promise<Room | null> {
   const result = await db.query<Room>(
     'SELECT id, name, position FROM rooms WHERE id = $1',

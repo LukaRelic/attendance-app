@@ -18,9 +18,21 @@ const RESIDENTS = [
   { username: 'bew.zwei', firstName: 'Aristide', familyName: 'Erfundnerin', room: 0 },
   { username: 'bew.drei', firstName: 'Timotheus', familyName: 'Musterholz', room: 1 }
 ];
+const RENAMED_NAMES = [
+  'Kastanienhof',
+  'Ahornzimmer',
+  'ZimmerFehler',
+  'Zoë-Marie',
+  'VornameNeu',
+  'VornameFehler',
+  'Probestein',
+  'FamiliennameNeu',
+  'FamiliennameFehler'
+];
 const SEEDED_NAMES = [
   ...ROOMS.map((room) => room.name),
-  ...RESIDENTS.flatMap((resident) => [resident.firstName, resident.familyName])
+  ...RESIDENTS.flatMap((resident) => [resident.firstName, resident.familyName]),
+  ...RENAMED_NAMES
 ];
 
 function assertNoName(text: string, where: string): void {
@@ -81,6 +93,55 @@ void test('stage 2 keeps names out of logs, error pages and the audit log', asyn
   const residentId = (firstName: string) => residents.find((row) => row.first_name === firstName)!.id;
   const [zoe, aristide, timotheus] = RESIDENTS.map((resident) => residentId(resident.firstName)) as [string, string, string];
 
+  const renamedRoom = await postForm(app, `/rooms/${roomIds[0]}`, adminSession.cookies, {
+    name: 'Ahornzimmer',
+    position: '1',
+    _csrf: adminSession.csrfToken
+  });
+  assert.equal(renamedRoom.statusCode, 303);
+  const renamedResident = await postForm(app, `/residents/${zoe}/name`, adminSession.cookies, {
+    firstName: 'VornameNeu',
+    familyName: 'FamiliennameNeu',
+    _csrf: adminSession.csrfToken
+  });
+  assert.equal(renamedResident.statusCode, 303);
+
+  await pool.query(`
+    CREATE FUNCTION force_room_update_failure() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      RAISE EXCEPTION 'Zimmer: % %', OLD.name, NEW.name;
+    END $$;
+    CREATE TRIGGER force_room_update_failure BEFORE UPDATE OF name ON rooms
+      FOR EACH ROW EXECUTE FUNCTION force_room_update_failure();
+    CREATE FUNCTION force_resident_rename_failure() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      RAISE EXCEPTION 'Bewohner: % % % %', OLD.first_name, OLD.family_name, NEW.first_name, NEW.family_name;
+    END $$;
+    CREATE TRIGGER force_resident_rename_failure BEFORE UPDATE OF first_name, family_name ON residents
+      FOR EACH ROW EXECUTE FUNCTION force_resident_rename_failure()
+  `);
+  try {
+    const roomFailure = await postForm(app, `/rooms/${roomIds[0]}`, adminSession.cookies, {
+      name: 'ZimmerFehler',
+      position: '1',
+      _csrf: adminSession.csrfToken
+    });
+    assert.equal(roomFailure.statusCode, 500);
+    errorPages.push({ label: 'room update server error', response: roomFailure });
+    const residentFailure = await postForm(app, `/residents/${zoe}/name`, adminSession.cookies, {
+      firstName: 'VornameFehler',
+      familyName: 'FamiliennameFehler',
+      _csrf: adminSession.csrfToken
+    });
+    assert.equal(residentFailure.statusCode, 500);
+    errorPages.push({ label: 'resident rename server error', response: residentFailure });
+  } finally {
+    await pool.query('DROP TRIGGER force_room_update_failure ON rooms');
+    await pool.query('DROP FUNCTION force_room_update_failure()');
+    await pool.query('DROP TRIGGER force_resident_rename_failure ON residents');
+    await pool.query('DROP FUNCTION force_resident_rename_failure()');
+  }
+
   // A move and a move back.
   for (const target of [roomIds[1]!, roomIds[0]!]) {
     const moved = await postForm(app, `/residents/${aristide}/room`, adminSession.cookies, {
@@ -101,8 +162,8 @@ void test('stage 2 keeps names out of logs, error pages and the audit log', asyn
   assert.equal(conflict.statusCode, 409);
   // Control: staff pages show the names exactly as searched for below.
   assert.ok(conflict.body.includes('Erfundnerin, Aristide'));
-  assert.ok(conflict.body.includes('Probestein, Zoë-Marie'));
-  assert.ok(conflict.body.includes('Kastanienhof'));
+  assert.ok(conflict.body.includes('FamiliennameNeu, VornameNeu'));
+  assert.ok(conflict.body.includes('Ahornzimmer'));
 
   // A correction.
   const corrected = await mark(educatorSession, aristide, { state: 'present', version: '1', reason: 'returned_later' });
@@ -166,7 +227,14 @@ void test('stage 2 keeps names out of logs, error pages and the audit log', asyn
       'SELECT action, row_to_json(audit_log)::text AS entry FROM audit_log ORDER BY id'
     )).rows;
     const actions = new Set(rows.map((row) => row.action));
-    for (const action of ['room.created', 'resident.created', 'resident.moved', 'attendance.corrected']) {
+    for (const action of [
+      'room.created',
+      'resident.created',
+      'resident.moved',
+      'attendance.corrected',
+      'room.updated',
+      'resident.renamed'
+    ]) {
       assert.ok(actions.has(action), `the test wrote a ${action} entry`);
     }
     rows.forEach((row, index) => assertNoName(row.entry, `audit entry ${index} (${row.action})`));

@@ -22,5 +22,19 @@
   "move": {
     "room": "Neues Zimmer",
     "submit": "Zimmer ändern"
+  },
+  "update": {
+    "name": "Zimmername",
+    "position": "Position",
+    "submit": "Zimmer speichern",
+    "errors": {
+      "invalid_input": "Bitte geben Sie einen gültigen Zimmernamen und eine Position von 1 bis 9999 ein. Es wurde nichts geändert.",
+      "name_taken": "Dieser Zimmername ist bereits vergeben. Es wurde nichts geändert.",
+      "position_taken": "Diese Position ist bereits vergeben. Es wurde nichts geändert."
+    }
+  },
+  "not_found": {
+    "title": "Nicht gefunden",
+    "message": "Dieses Zimmer gibt es nicht."
   }
 }

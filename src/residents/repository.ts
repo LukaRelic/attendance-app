@@ -112,9 +112,42 @@ export async function listResidentsByRoom(db: Queryable): Promise<Resident[]> {
      FROM residents
      JOIN users ON users.id = residents.user_id
      JOIN rooms ON rooms.id = residents.room_id
+     WHERE users.deactivated_at IS NULL
      ORDER BY rooms.position, residents.family_name, residents.first_name, residents.id`
   );
   return result.rows.map(toResident);
+}
+
+export async function renameResident(
+  client: PoolClient,
+  id: string,
+  input: { firstName: string; familyName: string }
+): Promise<{ kind: 'renamed'; userId: string } | { kind: 'unchanged' } | { kind: 'not_found' }> {
+  const current = await client.query<{
+    user_id: string;
+    first_name: string;
+    family_name: string;
+  }>(
+    `SELECT residents.user_id, residents.first_name, residents.family_name
+     FROM residents
+     JOIN users ON users.id = residents.user_id
+     WHERE residents.id = $1 AND users.deactivated_at IS NULL
+     FOR UPDATE OF residents`,
+    [id]
+  );
+  const resident = current.rows[0];
+  if (!resident) return { kind: 'not_found' };
+  if (resident.first_name === input.firstName && resident.family_name === input.familyName) {
+    return { kind: 'unchanged' };
+  }
+
+  await client.query(
+    `UPDATE residents
+     SET first_name = $2, family_name = $3, updated_at = now()
+     WHERE id = $1`,
+    [id, input.firstName, input.familyName]
+  );
+  return { kind: 'renamed', userId: resident.user_id };
 }
 
 export async function moveResident(

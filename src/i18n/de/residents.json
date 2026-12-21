@@ -31,5 +31,14 @@
       "invalid_room": "Bitte wählen Sie ein gültiges Zimmer aus. Es wurde nichts geändert.",
       "room_not_found": "Das gewählte Zimmer gibt es nicht. Es wurde nichts geändert."
     }
+  },
+  "rename": {
+    "first_name": "Vorname",
+    "family_name": "Familienname",
+    "submit": "Namen speichern",
+    "errors": {
+      "invalid_input": "Die Angaben sind ungültig. Bitte füllen Sie das Formular erneut aus.",
+      "invalid_name": "Vor- und Familienname müssen gültige Namen mit 1 bis 60 Zeichen sein. Es wurde nichts geändert."
+    }
   }
 }
