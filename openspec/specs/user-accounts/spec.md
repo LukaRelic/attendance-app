@@ -84,7 +84,7 @@ The command SHALL refuse to run when its standard output is not an interactive t
 - **THEN** it prints an error to standard error, creates no account and exits with a non-zero status
 
 ### Requirement: Administrator recovery by a server command
-`npm run recover-admin -- <username>`, run by hand in an interactive terminal on the server, SHALL give an administrator account a new temporary password, print it once and end that account's sessions. It SHALL refuse accounts that are not administrators and refuse to run when its output is not a terminal.
+`npm run recover-admin -- <username>`, run by hand in an interactive terminal on the server, SHALL give an administrator account a new temporary password, print it once and end that account's sessions. It SHALL refuse accounts that are not administrators or are deactivated, change nothing then, and refuse to run when its output is not a terminal.
 
 #### Scenario: Locked-out administrator
 - **WHEN** the only administrator has forgotten their password and an operator runs the command with that username
@@ -93,6 +93,10 @@ The command SHALL refuse to run when its standard output is not an interactive t
 #### Scenario: Not an administrator
 - **WHEN** the command is run with an educator's username
 - **THEN** nothing changes and the command fails
+
+#### Scenario: Deactivated administrator
+- **WHEN** the command is run with a deactivated administrator's username
+- **THEN** nothing changes and the command fails, saying that the account is deactivated
 
 ### Requirement: Who may reset a password
 Only administrators SHALL be able to reset passwords, for any active account other than their own. Educators and residents SHALL NOT reset any password. The server SHALL enforce this for every request. A reset of a deactivated account SHALL be refused with 409 and change nothing. This reverses the stage 1 decision that educators may reset residents' passwords.

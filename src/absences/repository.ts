@@ -82,9 +82,15 @@ export function recordAbsence(pool: Pool, input: {
 export type CancelResult =
   | { kind: 'cancelled'; residentId: string }
   | { kind: 'unchanged'; residentId: string }
-  | { kind: 'started'; residentId: string }
+  | { kind: 'ended'; residentId: string }
+  | { kind: 'over'; residentId: string }
   | { kind: 'not_found' };
 
+/**
+ * Takes back the days from the open check on. A range with no past day is
+ * cancelled as a whole. A running range keeps its past days and ends the day
+ * before the open check.
+ */
 export function cancelAbsence(pool: Pool, input: {
   absenceId: string; actorId: string; openDate: CheckDate; now: Date;
 }): Promise<CancelResult> {
@@ -93,10 +99,12 @@ export function cancelAbsence(pool: Pool, input: {
       resident_id: string;
       user_id: string;
       first_date: CheckDate;
+      last_date: CheckDate;
       cancelled_at: Date | null;
     }>(
       `SELECT excused_absences.resident_id, residents.user_id,
          to_char(excused_absences.first_date, 'YYYY-MM-DD') AS first_date,
+         to_char(excused_absences.last_date, 'YYYY-MM-DD') AS last_date,
          excused_absences.cancelled_at
        FROM excused_absences
        JOIN residents ON residents.id = excused_absences.resident_id
@@ -109,7 +117,23 @@ export function cancelAbsence(pool: Pool, input: {
     if (!row) return { kind: 'not_found' };
     const residentId = row.resident_id;
     if (row.cancelled_at !== null) return { kind: 'unchanged', residentId };
-    if (row.first_date <= input.openDate) return { kind: 'started', residentId };
+    if (row.last_date < input.openDate) return { kind: 'over', residentId };
+
+    if (row.first_date < input.openDate) {
+      const lastDate = addDays(input.openDate, -1);
+      await client.query(
+        `UPDATE excused_absences SET last_date = $2, ended_by = $3, ended_at = $4
+         WHERE id = $1`,
+        [input.absenceId, lastDate, input.actorId, input.now]
+      );
+      await recordAudit(client, {
+        action: 'absence.ended',
+        actorUserId: input.actorId,
+        targetUserId: row.user_id,
+        details: { residentId, absenceId: input.absenceId, lastDate }
+      });
+      return { kind: 'ended', residentId };
+    }
 
     await client.query(
       `UPDATE excused_absences SET cancelled_by = $2, cancelled_at = $3

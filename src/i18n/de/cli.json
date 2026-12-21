@@ -9,5 +9,6 @@
   "database_error_code": "Der Befehl ist fehlgeschlagen (Datenbankfehler {code}). Es wurde nichts geändert.",
   "usage_recover": "Verwendung: npm run recover-admin -- <Benutzername>",
   "not_an_administrator": "Es gibt kein Administratorkonto mit diesem Benutzernamen.",
+  "administrator_deactivated": "Dieses Administratorkonto ist deaktiviert. Ein anderes Administratorkonto muss es zuerst reaktivieren. Es wurde nichts geändert.",
   "recovered": "Neues temporäres Passwort (nur einmal angezeigt, 24 Stunden gültig): {password}"
 }

@@ -54,14 +54,15 @@ void test('migrate applies each migration once', async (context) => {
        ('existing.resident', 'resident', 'invented-hash', false)`
   );
 
-  assert.deepEqual(await migrate(pool), ['0005_administration_history']);
+  assert.deepEqual(await migrate(pool), ['0005_administration_history', '0006_end_absence_early']);
   assert.deepEqual(await migrate(pool), []);
   const migrations = await pool.query<{ version: string }>(
     'SELECT version FROM schema_migrations ORDER BY version'
   );
   assert.deepEqual(migrations.rows.map((row) => row.version), [
     ...previousVersions,
-    '0005_administration_history'
+    '0005_administration_history',
+    '0006_end_absence_early'
   ]);
   const accounts = await pool.query<{ deactivated_at: Date | null }>(
     'SELECT deactivated_at FROM users ORDER BY username'

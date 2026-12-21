@@ -9,6 +9,7 @@
     "empty": "Es sind keine aktuellen oder geplanten Abwesenheiten eingetragen.",
     "range": "{first} bis {last}",
     "cancel_submit": "Stornieren",
+    "end_submit": "Ab heutiger Kontrolle beenden",
     "new_heading": "Entschuldigte Abwesenheit eintragen",
     "first_date": "Erster Tag",
     "last_date": "Letzter Tag",
@@ -21,8 +22,8 @@
     "reversed": "Der letzte Tag darf nicht vor dem ersten Tag liegen. Es wurde nichts gespeichert.",
     "too_long": "Eine Abwesenheit darf höchstens 31 Tage umfassen. Es wurde nichts gespeichert.",
     "overlap": "Für diese Tage ist bereits eine Abwesenheit eingetragen. Es wurde nichts gespeichert.",
-    "started_title": "Abwesenheit hat begonnen",
-    "started": "Diese Abwesenheit hat bereits begonnen und kann nicht mehr storniert werden.",
+    "over_title": "Abwesenheit ist vorbei",
+    "over": "Diese Abwesenheit ist bereits vorbei und kann nicht mehr geändert werden.",
     "not_found_title": "Nicht gefunden",
     "not_found": "Diese Seite gibt es nicht."
   }

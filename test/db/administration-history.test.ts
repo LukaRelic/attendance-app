@@ -133,7 +133,7 @@ void test('excused absences validate date ranges, allow one cancellation, and ar
   );
   await assert.rejects(
     pool.query("UPDATE excused_absences SET first_date = '2027-01-16' WHERE id = $1", [absenceId]),
-    /excused_absences can only be cancelled, once/
+    /excused_absences can only be cancelled or ended early, once/
   );
   const unchanged = await pool.query<AbsenceRow>('SELECT * FROM excused_absences ORDER BY id');
   assert.deepEqual(unchanged.rows, before.rows);
@@ -154,11 +154,11 @@ void test('excused absences validate date ranges, allow one cancellation, and ar
       'UPDATE excused_absences SET cancelled_by = $1, cancelled_at = $2 WHERE id = $3',
       [educatorId, '2027-01-14T22:00:00Z', absenceId]
     ),
-    /excused_absences can only be cancelled, once/
+    /excused_absences can only be cancelled or ended early, once/
   );
   await assert.rejects(
     pool.query('UPDATE excused_absences SET last_date = $1 WHERE id = $2', ['2027-01-18', absenceId]),
-    /excused_absences can only be cancelled, once/
+    /excused_absences can only be cancelled or ended early, once/
   );
   await assert.rejects(
     pool.query('DELETE FROM excused_absences WHERE id = $1', [absenceId]),
@@ -170,6 +170,36 @@ void test('excused absences validate date ranges, allow one cancellation, and ar
   );
   const after = await pool.query<AbsenceRow>('SELECT * FROM excused_absences ORDER BY id');
   assert.deepEqual(after.rows, cancelled.rows);
+});
+
+void test('a range can be ended early once and never extended', async (context) => {
+  const database = await createTestDatabase();
+  context.after(database.close);
+  const { pool } = database;
+  const room = await createRoom(pool, { name: 'Ahorn', position: 1 });
+  const resident = await createTestResident(pool, { roomId: room.id });
+  const educatorId = await createEducator(pool, 'educator.one');
+  await pool.query(
+    `INSERT INTO excused_absences (resident_id, first_date, last_date, created_by, created_at)
+     VALUES ($1, '2027-01-15', '2027-01-20', $2, now())`,
+    [resident.id, educatorId]
+  );
+  const end = (lastDate: string, extra = '') => pool.query(
+    `UPDATE excused_absences SET last_date = $1, ended_by = $2, ended_at = now()${extra}`,
+    [lastDate, educatorId]
+  );
+  const guard = /can only be cancelled or ended early, once/;
+  await assert.rejects(pool.query("UPDATE excused_absences SET last_date = '2027-01-16'"), guard);
+  await assert.rejects(end('2027-01-20'), guard);
+  await assert.rejects(end('2027-01-25'), guard);
+  await assert.rejects(end('2027-01-16', ", first_date = '2027-01-14'"), guard);
+  await assert.rejects(end('2027-01-14'));
+  await end('2027-01-17');
+  await assert.rejects(end('2027-01-16'), guard);
+  await assert.rejects(
+    pool.query('UPDATE excused_absences SET cancelled_by = $1, cancelled_at = now()', [educatorId]),
+    guard
+  );
 });
 
 void test('findActiveResidentById returns only residents with active accounts', async (context) => {

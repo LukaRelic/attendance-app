@@ -33,6 +33,7 @@ const DETAIL_KINDS: Record<string, Record<string, RegExp | Set<string>>> = {
   'account.role_changed': { from: CODES, to: CODES },
   'absence.excused': { residentId: UUID, absenceId: RANGE_ID, firstDate: DATE, lastDate: DATE },
   'absence.cancelled': { residentId: UUID, absenceId: RANGE_ID },
+  'absence.ended': { residentId: UUID, absenceId: RANGE_ID, lastDate: DATE },
   'history.viewed': { checkDate: DATE },
   'attendance.corrected': {
     residentId: UUID,
@@ -159,9 +160,14 @@ void test('stage 4a keeps names, passwords and tokens out of logs, error pages a
     _csrf: educatorSession.csrfToken
   });
   assert.equal((await cancel(upcoming.id)).statusCode, 303);
-  const startedCancel = await cancel(started.id);
-  assert.equal(startedCancel.statusCode, 409);
-  errorPages.push({ label: 'cancelling a started range', response: startedCancel });
+  // The next evening the range is running: it can be ended once, then it is over.
+  const sameEvening = clock.now;
+  clock.now = new Date('2027-01-15T19:04:00Z');
+  assert.equal((await cancel(started.id)).statusCode, 303);
+  const overCancel = await cancel(started.id);
+  assert.equal(overCancel.statusCode, 409);
+  errorPages.push({ label: 'cancelling a range that is over', response: overCancel });
+  clock.now = sameEvening;
   const unknownRange = await cancel('999999');
   assert.equal(unknownRange.statusCode, 404);
   errorPages.push({ label: 'unknown range', response: unknownRange });
@@ -249,6 +255,9 @@ void test('stage 4a keeps names, passwords and tokens out of logs, error pages a
       { residentId: zoe.id, absenceId: started.id, firstDate: '2027-01-14', lastDate: '2027-01-15' }
     ]);
     assert.deepEqual(details('absence.cancelled'), [{ residentId: zoe.id, absenceId: upcoming.id }]);
+    assert.deepEqual(details('absence.ended'), [
+      { residentId: zoe.id, absenceId: started.id, lastDate: '2027-01-14' }
+    ]);
     assert.deepEqual(details('history.viewed'), [{ checkDate: PAST_DATE }]);
     assert.deepEqual(details('attendance.corrected'), [{
       residentId: zoe.id,

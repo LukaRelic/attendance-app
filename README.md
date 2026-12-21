@@ -48,7 +48,7 @@ If an administrator can no longer log in (a forgotten password, or a temporary p
 npm run recover-admin -- <username>
 ```
 
-It works only for administrator accounts. It prints a new temporary password once, ends that account's sessions and records `password.reset` with the actor `cli:recover-admin` in the audit log.
+It works only for active administrator accounts; another administrator has to reactivate a deactivated one first. It prints a new temporary password once, ends that account's sessions and records `password.reset` with the actor `cli:recover-admin` in the audit log.
 
 ## Set up rooms and residents
 

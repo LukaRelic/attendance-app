@@ -140,7 +140,7 @@ async function excuseAndHistoryOnPhone(browser: Browser): Promise<void> {
     const range = `${formatDate(DATE)} bis ${formatDate('2027-01-16')}`;
     assert.deepEqual(
       (await page.locator('.absence-list li').allInnerTexts()).map((text) => text.trim()),
-      [range]
+      [`${range}\nStornieren`]
     );
     await assertNoHorizontalScroll(page, 'absences page with a range');
 
@@ -154,6 +154,14 @@ async function excuseAndHistoryOnPhone(browser: Browser): Promise<void> {
     // Educators still mark every resident.
     assert.equal(await linaRow(page).locator('.mark-button').count(), 2);
     await assertNoHorizontalScroll(page, 'room page with an excused resident');
+
+    // A range entered by mistake can be taken back the same evening.
+    await linaRow(page).getByRole('link', { name: 'Abwesenheit eintragen' }).click();
+    await page.getByRole('button', { name: 'Stornieren' }).click();
+    await page.getByText('Es sind keine aktuellen oder geplanten Abwesenheiten eingetragen.').waitFor();
+    await page.getByRole('link', { name: 'Zurück zur Kontrolle' }).click();
+    await page.waitForURL(roomUrl);
+    assert.equal(await linaRow(page).locator('.excused').count(), 0);
 
     // History: the start page link opens the last closed check, the date form a past date.
     await page.goto(`${origin}/`);

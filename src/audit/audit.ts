@@ -29,6 +29,7 @@ export type AuditAction =
   | 'resident.renamed'
   | 'absence.excused'
   | 'absence.cancelled'
+  | 'absence.ended'
   | 'history.viewed';
 
 export interface AuditEntry {
