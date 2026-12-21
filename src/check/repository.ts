@@ -75,7 +75,11 @@ async function lockMark(client: PoolClient, checkDate: CheckDate, residentId: st
 export function applyMark(pool: Pool, input: MarkInput): Promise<MarkResult> {
   return withTransaction(pool, async (client): Promise<MarkResult> => {
     const resident = await client.query<{ room_id: string; user_id: string }>(
-      'SELECT room_id, user_id FROM residents WHERE id = $1',
+      `SELECT residents.room_id, residents.user_id
+       FROM residents
+       JOIN users AS resident_user
+         ON resident_user.id = residents.user_id AND resident_user.deactivated_at IS NULL
+       WHERE residents.id = $1`,
       [input.residentId]
     );
     const residentRow = resident.rows[0];
@@ -110,6 +114,22 @@ export function applyMark(pool: Pool, input: MarkInput): Promise<MarkResult> {
       [input.checkDate, input.residentId, input.state, input.educatorId, input.now, input.seenVersion]
     );
     if (updated.rowCount !== 1) throw new Error('Locked mark was not updated');
+    await client.query(
+      `INSERT INTO attendance_corrections
+        (check_date, resident_id, from_state, to_state, reason,
+         previous_marked_by, corrected_by, corrected_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        input.checkDate,
+        input.residentId,
+        current.state,
+        input.state,
+        input.reason,
+        current.markedBy,
+        input.educatorId,
+        input.now
+      ]
+    );
     await recordAudit(client, {
       action: 'attendance.corrected',
       actorUserId: input.educatorId,
@@ -171,7 +191,11 @@ export async function listCheckOverview(db: Queryable, checkDate: CheckDate): Pr
        attendance_marks.state, latest_report.state AS report_state,
        latest_report.reported_at
      FROM rooms
-     LEFT JOIN residents ON residents.room_id = rooms.id
+     LEFT JOIN (
+       residents
+       JOIN users AS resident_user
+         ON resident_user.id = residents.user_id AND resident_user.deactivated_at IS NULL
+     ) ON residents.room_id = rooms.id
      LEFT JOIN attendance_marks
        ON attendance_marks.check_date = $1 AND attendance_marks.resident_id = residents.id
      LEFT JOIN LATERAL (
@@ -224,6 +248,8 @@ export async function listRoomMarks(db: Queryable, checkDate: CheckDate, roomId:
        users.username AS marked_by_username, attendance_marks.marked_at,
        latest_report.state AS report_state, latest_report.reported_at
      FROM residents
+     JOIN users AS resident_user
+       ON resident_user.id = residents.user_id AND resident_user.deactivated_at IS NULL
      LEFT JOIN attendance_marks
        ON attendance_marks.resident_id = residents.id AND attendance_marks.check_date = $1
      LEFT JOIN users ON users.id = attendance_marks.marked_by
@@ -276,6 +302,8 @@ export async function findNeighbourRooms(
 export async function roomHasUnchecked(db: Queryable, checkDate: CheckDate, roomId: string): Promise<boolean> {
   const result = await db.query(
     `SELECT 1 FROM residents
+     JOIN users AS resident_user
+      ON resident_user.id = residents.user_id AND resident_user.deactivated_at IS NULL
      WHERE residents.room_id = $2
        AND NOT EXISTS (
          SELECT 1 FROM attendance_marks
@@ -301,6 +329,8 @@ export async function findNextRoomWithUnchecked(
      WHERE rooms.position > (SELECT position FROM rooms WHERE id = $2)
        AND EXISTS (
          SELECT 1 FROM residents
+         JOIN users AS resident_user
+           ON resident_user.id = residents.user_id AND resident_user.deactivated_at IS NULL
          WHERE residents.room_id = rooms.id
            AND NOT EXISTS (
              SELECT 1 FROM attendance_marks

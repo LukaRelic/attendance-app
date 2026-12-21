@@ -21,6 +21,7 @@ void test('attendance overview', async (t) => {
   const secondRoom = await createTestRoom(pool, 3, 'Birke');
   const thirdRoom = await createTestRoom(pool, 5, 'Linde');
   const emptyRoom = await createTestRoom(pool, 8, 'Pappel');
+  const allDeactivatedRoom = await createTestRoom(pool, 9, 'Weide');
   const moved = await createTestResident(pool, {
     roomId: firstRoom.id,
     firstName: 'Timo',
@@ -36,6 +37,16 @@ void test('attendance overview', async (t) => {
     firstName: 'Aris',
     familyName: 'Erfundner'
   });
+  const uncheckedDeactivatedResident = await createTestResident(pool, {
+    roomId: firstRoom.id,
+    firstName: 'Mara',
+    familyName: 'Beispiel'
+  });
+  const allDeactivatedResident = await createTestResident(pool, {
+    roomId: allDeactivatedRoom.id,
+    firstName: 'Noah',
+    familyName: 'Muster'
+  });
   await createTestResident(pool, {
     roomId: thirdRoom.id,
     firstName: 'Zoë',
@@ -50,6 +61,10 @@ void test('attendance overview', async (t) => {
     [DATE, moved.id, educator.id, clock.now, firstRoomResident.id, completeResident.id]
   );
   await pool.query('UPDATE residents SET room_id = $2 WHERE id = $1', [moved.id, thirdRoom.id]);
+  await pool.query(
+    'UPDATE users SET deactivated_at = $1 WHERE id = ANY($2::uuid[])',
+    [clock.now, [moved.userId, uncheckedDeactivatedResident.userId, allDeactivatedResident.userId]]
+  );
 
   await t.test('educators see the start-page link and room pages link to the overview', async () => {
     const home = await get(app, '/', educatorSession.cookies);
@@ -60,7 +75,7 @@ void test('attendance overview', async (t) => {
       assert.doesNotMatch(roleHome.body, /Anwesenheitskontrolle|href="\/check"/);
     }
 
-    for (const room of [firstRoom, secondRoom, thirdRoom, emptyRoom]) {
+    for (const room of [firstRoom, secondRoom, thirdRoom, emptyRoom, allDeactivatedRoom]) {
       const page = await get(app, `/check/${DATE}/rooms/${room.id}`, educatorSession.cookies);
       assert.equal(page.statusCode, 200);
       assert.match(page.body, new RegExp(`class="room-overview" href="/check/${DATE}"`));
@@ -72,25 +87,39 @@ void test('attendance overview', async (t) => {
     assert.equal(response.statusCode, 200);
     assert.match(response.body, /Kontrolle vom Do\., 14\.01\.2027/);
     assert.match(response.body, /Anwesend[\s\S]*<dd>2<\/dd>/);
-    assert.match(response.body, /Abwesend[\s\S]*<dd>1<\/dd>/);
+    assert.match(response.body, /Abwesend[\s\S]*<dd>0<\/dd>/);
     assert.match(response.body, /Noch nicht kontrolliert[\s\S]*<dd>1<\/dd>/);
-    assert.match(response.body, /Bewohner insgesamt[\s\S]*<dd>4<\/dd>/);
+    assert.match(response.body, /Bewohner insgesamt[\s\S]*<dd>3<\/dd>/);
 
     const roomLinks = [...response.body.matchAll(/<a href="([^"]+)">Zimmer ([^<]+)<\/a> — ([^<]+)/g)];
     assert.deepEqual(roomLinks.map((match) => [match[2], match[3]]), [
       ['Ahorn', 'vollständig'],
       ['Birke', 'vollständig'],
       ['Linde', 'offen (1)'],
-      ['Pappel', 'keine Bewohner']
+      ['Pappel', 'keine Bewohner'],
+      ['Weide', 'keine Bewohner']
     ]);
     assert.deepEqual(
       roomLinks.map((match) => match[1]),
-      [firstRoom, secondRoom, thirdRoom, emptyRoom].map((room) => `/check/${DATE}/rooms/${room.id}`)
+      [firstRoom, secondRoom, thirdRoom, emptyRoom, allDeactivatedRoom]
+        .map((room) => `/check/${DATE}/rooms/${room.id}`)
     );
 
     assert.match(response.body, /Noch nicht kontrolliert[\s\S]*Probestein, Zoë — Zimmer Linde/);
-    assert.match(response.body, /Abwesend[\s\S]*Muster, Timo — Zimmer Linde/);
+    assert.doesNotMatch(response.body, /Muster, Timo — Zimmer Linde/);
     assert.doesNotMatch(response.body, /Muster, Timo — Zimmer Ahorn/);
+    assert.match(response.body, /Zimmer Ahorn<\/a> — vollständig/);
+
+    const savedMark = await pool.query<{ state: string }>(
+      'SELECT state FROM attendance_marks WHERE resident_id = $1 AND check_date = $2',
+      [moved.id, DATE]
+    );
+    assert.equal(savedMark.rows[0]?.state, 'absent');
+
+    const thirdRoomPage = await get(app, `/check/${DATE}/rooms/${thirdRoom.id}`, educatorSession.cookies);
+    assert.doesNotMatch(thirdRoomPage.body, /Muster, Timo/);
+    const firstRoomPage = await get(app, `/check/${DATE}/rooms/${firstRoom.id}`, educatorSession.cookies);
+    assert.doesNotMatch(firstRoomPage.body, /Beispiel, Mara/);
 
     const completed = await get(app, `/check/${DATE}?done=${secondRoom.id}`, educatorSession.cookies);
     assert.match(completed.body, /Zimmer Birke ist vollständig\./);

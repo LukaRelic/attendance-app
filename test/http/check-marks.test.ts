@@ -25,6 +25,17 @@ interface AuditRow {
   details: Record<string, unknown>;
 }
 
+interface CorrectionRow {
+  check_date: string;
+  resident_id: string;
+  from_state: string;
+  to_state: string;
+  reason: string;
+  previous_marked_by: string;
+  corrected_by: string;
+  corrected_at: Date;
+}
+
 async function markRow(testApp: TestApp, residentId: string, date = DATE): Promise<MarkRow | null> {
   const result = await testApp.pool.query<MarkRow>(
     `SELECT check_date::text AS check_date, state, version, marked_by, marked_at
@@ -43,6 +54,15 @@ async function corrections(testApp: TestApp): Promise<AuditRow[]> {
   const result = await testApp.pool.query<AuditRow>(
     `SELECT actor_user_id, target_user_id, details FROM audit_log
      WHERE action = 'attendance.corrected' ORDER BY id`
+  );
+  return result.rows;
+}
+
+async function correctionRows(testApp: TestApp): Promise<CorrectionRow[]> {
+  const result = await testApp.pool.query<CorrectionRow>(
+    `SELECT check_date::text AS check_date, resident_id, from_state, to_state, reason,
+       previous_marked_by, corrected_by, corrected_at
+     FROM attendance_corrections ORDER BY id`
   );
   return result.rows;
 }
@@ -205,6 +225,7 @@ void test('marking a resident', async (t) => {
     assert.equal(row.marked_by, educator.id);
     assert.equal(row.marked_at.toISOString(), '2027-01-14T19:04:00.000Z');
     assert.deepEqual(await corrections(testApp), [], 'a first mark is not audited');
+    assert.deepEqual(await correctionRows(testApp), [], 'a first mark is not a correction');
   });
 
   await t.test('the page then shows the state, username and time', async () => {
@@ -225,6 +246,7 @@ void test('marking a resident', async (t) => {
       assert.equal(row?.version, 1);
       assert.equal(row?.marked_at.toISOString(), '2027-01-14T19:04:00.000Z');
       assert.deepEqual(await corrections(testApp), []);
+      assert.deepEqual(await correctionRows(testApp), []);
     } finally {
       clock.now = new Date('2027-01-14T19:04:00Z');
     }
@@ -288,6 +310,36 @@ void test('marking a resident', async (t) => {
   });
 });
 
+void test('marks for a deactivated resident are refused while existing marks remain', async (t) => {
+  const { clock, testApp, session } = await setup();
+  t.after(() => testApp.close());
+  const { pool } = testApp;
+  const room = await createTestRoom(pool, 1, 'Ahorn');
+  const resident = await createTestResident(pool, { roomId: room.id, familyName: 'Beispiel' });
+
+  assert.equal((await mark(testApp, session, resident.id, { state: 'present', version: '0' })).statusCode, 303);
+  await pool.query('UPDATE users SET deactivated_at = $1 WHERE id = $2', [clock.now, resident.userId]);
+
+  const before = await markRow(testApp, resident.id);
+  const openAttempt = await mark(testApp, session, resident.id, {
+    state: 'absent',
+    version: '1',
+    reason: 'mistap'
+  });
+  assert.equal(openAttempt.statusCode, 404);
+  assert.deepEqual(await markRow(testApp, resident.id), before);
+
+  clock.now = new Date('2027-01-15T05:00:00Z');
+  const closedAttempt = await mark(testApp, session, resident.id, {
+    state: 'absent',
+    version: '1',
+    reason: 'mistap'
+  });
+  assert.equal(closedAttempt.statusCode, 404);
+  assert.deepEqual(await markRow(testApp, resident.id), before);
+  assert.deepEqual(await correctionRows(testApp), []);
+});
+
 void test('corrections', async (t) => {
   const { clock, testApp, educator, session } = await setup();
   t.after(() => testApp.close());
@@ -333,6 +385,7 @@ void test('corrections', async (t) => {
     assert.equal(row?.state, 'absent');
     assert.equal(row?.version, 1);
     assert.deepEqual(await corrections(testApp), []);
+    assert.deepEqual(await correctionRows(testApp), []);
   });
 
   await t.test('a correction with each reason saves a higher version and one audit entry', async () => {
@@ -358,6 +411,8 @@ void test('corrections', async (t) => {
 
     const entries = await corrections(testApp);
     assert.equal(entries.length, 3);
+    const stored = await correctionRows(testApp);
+    assert.equal(stored.length, 3);
     for (const [index, reason] of reasons.entries()) {
       const resident = residents[index]!;
       assert.equal(entries[index]!.actor_user_id, educatorB.id);
@@ -369,6 +424,16 @@ void test('corrections', async (t) => {
         to: 'present',
         reason,
         previousMarkedBy: educator.id
+      });
+      assert.deepEqual(stored[index], {
+        check_date: DATE,
+        resident_id: resident.id,
+        from_state: 'absent',
+        to_state: 'present',
+        reason,
+        previous_marked_by: educator.id,
+        corrected_by: educatorB.id,
+        corrected_at: new Date('2027-01-14T20:15:00Z')
       });
     }
 
@@ -394,6 +459,7 @@ void test('corrections', async (t) => {
     assert.equal(row?.state, 'present');
     assert.equal(row?.version, 2);
     assert.equal((await corrections(testApp)).length, 3);
+    assert.equal((await correctionRows(testApp)).length, 3);
   });
 
   await t.test('a tap with version 0 on a resident marked by someone else gets 409', async () => {
@@ -453,6 +519,7 @@ void test('closing time', async (t) => {
     assert.equal(row?.state, 'present');
     assert.equal(row?.version, 1);
     assert.deepEqual(await corrections(testApp), []);
+    assert.deepEqual(await correctionRows(testApp), []);
 
     const first = await mark(testApp, session, residents[2]!.id, { state: 'present', version: '0' });
     assert.equal(first.statusCode, 409);
@@ -493,17 +560,23 @@ void test('moving on when a room is complete', async (t) => {
   t.after(() => testApp.close());
   const { app, pool } = testApp;
 
-  // Positions 3, 4 (empty), 5 (complete), 6 (unchecked), 8 (unchecked).
+  // Positions 3, 4 (empty), 5 (complete), 6 (unchecked), 7 (inactive), 8 (unchecked).
   const room3 = await createTestRoom(pool, 3, 'Drei');
   await createTestRoom(pool, 4, 'Vier');
   const room5 = await createTestRoom(pool, 5, 'Fünf');
   const room6 = await createTestRoom(pool, 6, 'Sechs');
+  const room7 = await createTestRoom(pool, 7, 'Sieben');
   const room8 = await createTestRoom(pool, 8, 'Acht');
   const in3a = await createTestResident(pool, { roomId: room3.id, familyName: 'Aberle' });
   const in3b = await createTestResident(pool, { roomId: room3.id, familyName: 'Bebeck' });
   const in5 = await createTestResident(pool, { roomId: room5.id, familyName: 'Fuenfer' });
   const in6 = await createTestResident(pool, { roomId: room6.id, familyName: 'Sechser' });
+  const in7 = await createTestResident(pool, { roomId: room7.id, familyName: 'Siebener' });
   const in8 = await createTestResident(pool, { roomId: room8.id, familyName: 'Achter' });
+  await pool.query('UPDATE users SET deactivated_at = $1 WHERE id = $2', [
+    new Date('2027-01-14T19:04:00Z'),
+    in7.userId
+  ]);
   assert.equal((await mark(testApp, session, in5.id, { state: 'present', version: '0' })).statusCode, 303);
 
   await t.test('a tap with other residents still unchecked stays in the room', async () => {
@@ -544,7 +617,7 @@ void test('moving on when a room is complete', async (t) => {
     assert.equal(corrected.headers.location, `${roomUrl(room3.id)}#resident-${in3b.id}`);
   });
 
-  await t.test('the last resident of the whole check redirects to the overview', async () => {
+  await t.test('moving after the last active resident skips an inactive-only room', async () => {
     const six = await mark(testApp, session, in6.id, { state: 'present', version: '0' });
     assert.equal(six.headers.location, `${roomUrl(room8.id)}?done=${room6.id}`);
     const eight = await mark(testApp, session, in8.id, { state: 'present', version: '0' });
