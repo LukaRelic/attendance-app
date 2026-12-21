@@ -106,7 +106,7 @@ void test('stage 2 keeps names out of logs, error pages and the audit log', asyn
   });
   assert.equal(renamedResident.statusCode, 303);
 
-  await pool.query(`
+  await testApp.superPool.query(`
     CREATE FUNCTION force_room_update_failure() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
       RAISE EXCEPTION 'Zimmer: % %', OLD.name, NEW.name;
@@ -136,10 +136,10 @@ void test('stage 2 keeps names out of logs, error pages and the audit log', asyn
     assert.equal(residentFailure.statusCode, 500);
     errorPages.push({ label: 'resident rename server error', response: residentFailure });
   } finally {
-    await pool.query('DROP TRIGGER force_room_update_failure ON rooms');
-    await pool.query('DROP FUNCTION force_room_update_failure()');
-    await pool.query('DROP TRIGGER force_resident_rename_failure ON residents');
-    await pool.query('DROP FUNCTION force_resident_rename_failure()');
+    await testApp.superPool.query('DROP TRIGGER force_room_update_failure ON rooms');
+    await testApp.superPool.query('DROP FUNCTION force_room_update_failure()');
+    await testApp.superPool.query('DROP TRIGGER force_resident_rename_failure ON residents');
+    await testApp.superPool.query('DROP FUNCTION force_resident_rename_failure()');
   }
 
   // A move and a move back.
@@ -193,17 +193,17 @@ void test('stage 2 keeps names out of logs, error pages and the audit log', asyn
   errorPages.push({ label: 'unknown room in a move', response: badMove });
 
   // A forced server error inside a stage 2 route, with names in the database error.
-  await pool.query(`
+  await testApp.superPool.query(`
     CREATE FUNCTION force_mark_failure() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
       RAISE EXCEPTION 'erzwungen für %', (SELECT first_name || ' ' || family_name || ' in ' || rooms.name
         FROM residents JOIN rooms ON rooms.id = residents.room_id WHERE residents.id = NEW.resident_id);
     END $$`);
-  await pool.query(`CREATE TRIGGER force_mark_failure BEFORE UPDATE ON attendance_marks
+  await testApp.superPool.query(`CREATE TRIGGER force_mark_failure BEFORE UPDATE ON attendance_marks
     FOR EACH ROW EXECUTE FUNCTION force_mark_failure()`);
   const failure = await mark(educatorSession, zoe, { state: 'absent', version: '1', reason: 'mistap' });
-  await pool.query('DROP TRIGGER force_mark_failure ON attendance_marks');
-  await pool.query('DROP FUNCTION force_mark_failure()');
+  await testApp.superPool.query('DROP TRIGGER force_mark_failure ON attendance_marks');
+  await testApp.superPool.query('DROP FUNCTION force_mark_failure()');
   assert.equal(failure.statusCode, 500);
   assert.match(failure.body, /Ein unerwarteter Fehler ist aufgetreten/);
   errorPages.push({ label: 'server error', response: failure });

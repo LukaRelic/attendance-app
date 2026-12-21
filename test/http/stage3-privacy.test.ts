@@ -148,17 +148,17 @@ void test('stage 3 keeps names, passwords and tokens out of logs, error pages an
 
   // A forced server error while storing a report, with names in the database error.
   clock.now = new Date('2027-01-14T23:00:00Z');
-  await pool.query(`
+  await testApp.superPool.query(`
     CREATE FUNCTION force_report_failure() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
       RAISE EXCEPTION 'erzwungen für %', (SELECT first_name || ' ' || family_name || ' in ' || rooms.name
         FROM residents JOIN rooms ON rooms.id = residents.room_id WHERE residents.id = NEW.resident_id);
     END $$`);
-  await pool.query(`CREATE TRIGGER force_report_failure BEFORE INSERT ON presence_reports
+  await testApp.superPool.query(`CREATE TRIGGER force_report_failure BEFORE INSERT ON presence_reports
     FOR EACH ROW EXECUTE FUNCTION force_report_failure()`);
   const failure = await report(timoSession, 'returned');
-  await pool.query('DROP TRIGGER force_report_failure ON presence_reports');
-  await pool.query('DROP FUNCTION force_report_failure()');
+  await testApp.superPool.query('DROP TRIGGER force_report_failure ON presence_reports');
+  await testApp.superPool.query('DROP FUNCTION force_report_failure()');
   assert.equal(failure.statusCode, 500);
   assert.match(failure.body, /Ein unerwarteter Fehler ist aufgetreten/);
   errorPages.push({ label: 'server error', response: failure });
