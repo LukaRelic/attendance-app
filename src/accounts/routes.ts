@@ -110,6 +110,7 @@ export function registerHomeRoute(app: FastifyInstance): void {
       showCreateAccount: user.role === 'administrator',
       showRoomSetup: user.role === 'administrator',
       showCheck: user.role === 'educator',
+      showHistory: user.role === 'educator',
       showMe: user.role === 'resident'
     });
   });

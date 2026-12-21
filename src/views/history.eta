@@ -1,0 +1,51 @@
+<% layout('layout') %>
+<h1><%= it.heading %></h1>
+<p class="check-status"><%= it.statusLabel %> · <%= it.t('history.page.grouping') %></p>
+<nav class="history-nav" aria-label="<%= it.t('history.page.nav') %>">
+  <a class="history-previous" href="<%= it.previous.url %>"><%= it.previous.label %></a>
+<% if (it.next) { %>
+  <a class="history-next" href="<%= it.next.url %>"><%= it.next.label %></a>
+<% } %>
+</nav>
+<form class="history-date-form" method="get" action="/history">
+  <label for="history-date"><%= it.t('history.page.date_label') %></label>
+  <input id="history-date" name="date" type="date" max="<%= it.maxDate %>" value="<%= it.date %>" required>
+  <button type="submit"><%= it.t('history.page.date_submit') %></button>
+</form>
+<dl class="check-counts">
+<% for (const count of it.counts) { %>
+  <div><dt><%= count.label %></dt><dd><%= count.value %></dd></div>
+<% } %>
+</dl>
+<% for (const room of it.rooms) { %>
+<section class="history-room" id="room-<%= room.id %>">
+  <h2><%= room.heading %></h2>
+<% if (room.residents.length === 0) { %>
+  <p class="room-empty"><%= it.emptyRoomLabel %></p>
+<% } else { %>
+  <ul class="resident-list">
+<% for (const resident of room.residents) { %>
+    <li class="resident" id="resident-<%= resident.id %>">
+      <p class="resident-name"><%= resident.name %><% if (resident.deactivated) { %> <span class="deactivated"><%= it.t('history.page.deactivated') %></span><% } %></p>
+      <p class="resident-state resident-state-<%= resident.state %>"><%= resident.stateLabel %><% if (resident.markedBy) { %> <span class="marked-by"><%= resident.markedBy %></span><% } %></p>
+<% if (resident.excusedLine) { %>
+      <p><span class="excused"><%= resident.excusedLine %></span></p>
+<% } %>
+    </li>
+<% } %>
+  </ul>
+<% } %>
+</section>
+<% } %>
+<section class="history-corrections" aria-labelledby="corrections-heading">
+  <h2 id="corrections-heading"><%= it.t('history.corrections.heading') %></h2>
+<% if (it.corrections.length === 0) { %>
+  <p><%= it.t('history.corrections.empty') %></p>
+<% } else { %>
+  <ol class="correction-list">
+<% for (const line of it.corrections) { %>
+    <li class="correction"><%= line %></li>
+<% } %>
+  </ol>
+<% } %>
+</section>

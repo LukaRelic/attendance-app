@@ -16,6 +16,9 @@
 <% if (it.showCheck) { %>
   <li><a href="/check"><%= it.t('accounts.home.check_link') %></a></li>
 <% } %>
+<% if (it.showHistory) { %>
+  <li><a href="/history"><%= it.t('accounts.home.history_link') %></a></li>
+<% } %>
 <% if (it.showMe) { %>
   <li><a href="/me"><%= it.t('accounts.home.me_link') %></a></li>
 <% } %>

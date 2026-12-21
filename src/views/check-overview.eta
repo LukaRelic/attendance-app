@@ -4,6 +4,7 @@
 <% } %>
 <h1><%= it.heading %></h1>
 <p class="check-status"><%= it.dateLine %> · <%= it.statusLabel %></p>
+<p><a class="history-link" href="/history"><%= it.t('check.overview.history_link') %></a></p>
 <dl class="check-counts">
 <% for (const count of it.counts) { %>
   <div><dt><%= count.label %></dt><dd><%= count.value %></dd></div>

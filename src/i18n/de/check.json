@@ -35,7 +35,8 @@
     "absent_unreported": "abwesend, ohne Meldung",
     "absent_reported_out": "abwesend, selbst gemeldet außer Haus",
     "absent_excused": "abwesend, entschuldigt",
-    "room_label": "Zimmer"
+    "room_label": "Zimmer",
+    "history_link": "Verlauf"
   },
   "report": {
     "line": "selbst gemeldet: {state}, {time}",
