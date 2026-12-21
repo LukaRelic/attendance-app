@@ -15,6 +15,21 @@
     "missing_roles": "Datenbankrollen fehlen: {roles}. Zuerst `npm run db:roles` ausführen.",
     "wrong_user": "Migrationen müssen als Datenbankrolle {role} laufen. MIGRATION_DATABASE_URL prüfen; die Rollen legt `npm run db:roles` an."
   },
+  "retention": {
+    "usage": "Verwendung: npm run retention [-- --dry-run]",
+    "database_url_required": "Die Umgebungsvariable RETENTION_DATABASE_URL ist nicht gesetzt.",
+    "invalid_placeholder_setting": "RETENTION_ALLOW_PLACEHOLDER muss true oder false sein.",
+    "line": "{kind}: Stichtag {cutoff}, {count} Einträge gelöscht.",
+    "dry_run_line": "{kind}: Stichtag {cutoff}, {count} Einträge würden gelöscht.",
+    "summary": "Aufbewahrungslauf abgeschlossen.",
+    "dry_run_summary": "Testlauf abgeschlossen; es wurde nichts geändert.",
+    "failed": "Aufbewahrung für {kind} fehlgeschlagen: {reason}",
+    "missing_period": "Aufbewahrungsfrist fehlt.",
+    "invalid_period": "Aufbewahrungsfrist ist ungültig.",
+    "placeholder": "Aufbewahrungsfristen sind Platzhalter.",
+    "busy": "Ein anderer Aufbewahrungslauf ist bereits aktiv.",
+    "error": "Der Aufbewahrungslauf ist fehlgeschlagen."
+  },
   "db_roles": {
     "usage": "Verwendung: npm run db:roles -- <Verbindungs-URL eines Datenbank-Administrators>",
     "created": "Rolle {role} angelegt. Passwort (nur einmal angezeigt): {password}",

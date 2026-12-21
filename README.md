@@ -66,6 +66,22 @@ The command creates the missing roles, prints the password of each new login rol
 
 `npm run migrate` stops before changing anything when a role is missing or when it doesn't run as `attendance_owner`. In production (`NODE_ENV=production`), the app refuses to start when its database user owns a table or may delete from a protected table.
 
+## Retention
+
+Set `RETENTION_DATABASE_URL` to the `attendance_retention` connection and run the retention command by hand:
+
+```sh
+npm run retention
+```
+
+Preview the counts without changing any data or writing audit entries:
+
+```sh
+npm run retention -- --dry-run
+```
+
+Retention periods are placeholders until explicitly approved. `RETENTION_ALLOW_PLACEHOLDER=true` lets the command use them and is for tests and staging with invented data only; leave it unset or `false` otherwise. Deleted data may still exist in backups until those backups expire. Backup retention and expiry are addressed in stage 5.
+
 ### Installations from before the database roles
 
 In an older installation, the tables belong to the single database user used until now. After `npm run db:roles`, a database administrator hands them to the owner once:

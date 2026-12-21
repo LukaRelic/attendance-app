@@ -11,6 +11,7 @@
     "migrate": "node src/cli/migrate.ts",
     "db:roles": "node src/cli/db-roles.ts",
     "create-admin": "node src/cli/create-admin.ts",
+    "retention": "node src/cli/retention.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-concurrency=4 \"test/**/*.test.ts\"",
