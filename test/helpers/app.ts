@@ -8,6 +8,7 @@ import { loadConfig } from '../../src/config.ts';
 import type { Config } from '../../src/config.ts';
 import { buildApp } from '../../src/http/app.ts';
 import { createTestDatabase } from './db.ts';
+import type { TestDatabase } from './db.ts';
 
 export const TEST_ORIGIN = 'http://localhost:3000';
 
@@ -18,6 +19,8 @@ export interface TestApp {
   /** Superuser on the test schema, only for setting up what no role may do. */
   superPool: Pool;
   config: Config;
+  /** The test schema with its pools and connection strings, e.g. for the retention command. */
+  database: TestDatabase;
   /** Captured application log lines. */
   logs: () => string[];
   close: () => Promise<void>;
@@ -59,6 +62,7 @@ export async function buildTestApp(options: BuildTestAppOptions = {}): Promise<T
       pool: database.pool,
       superPool: database.superPool,
       config,
+      database,
       logs: () => Buffer.concat(chunks).toString('utf8').split('\n').filter(Boolean),
       close: async () => {
         await app.close();
