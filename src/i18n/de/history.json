@@ -1,0 +1,22 @@
+{
+  "page": {
+    "title": "Verlauf: Kontrolle vom {date}",
+    "heading": "Verlauf: Kontrolle vom {date}",
+    "grouping": "Bewohnerinnen und Bewohner nach aktuellem Zimmer",
+    "nav": "Tage",
+    "previous": "Vorheriger Tag",
+    "next": "Nächster Tag",
+    "date_label": "Datum",
+    "date_submit": "Anzeigen",
+    "deactivated": "deaktiviert"
+  },
+  "corrections": {
+    "heading": "Korrekturen",
+    "empty": "An diesem Tag wurde nichts korrigiert.",
+    "line": "{time}: {name}, {from} → {to}, Grund: {reason}, zuvor erfasst von {previous}, korrigiert von {corrected}"
+  },
+  "errors": {
+    "not_found_title": "Nicht gefunden",
+    "not_found": "Diese Seite gibt es nicht."
+  }
+}
