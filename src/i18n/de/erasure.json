@@ -1,0 +1,33 @@
+{
+  "page": {
+    "title": "Konto löschen",
+    "heading": "Konto endgültig löschen",
+    "username": "Benutzername: {username}",
+    "role": "Rolle: {role}",
+    "deactivated_since": "Deaktiviert seit {date}",
+    "warning": "Die Löschung kann nicht rückgängig gemacht werden. Bei Bewohner/innen werden das Konto und alle zugehörigen Daten gelöscht. Bei Erzieher/innen und Administrator/innen bleibt ein anonymes Platzhalterkonto, damit erfasste Kontrollen erhalten bleiben. Einträge im Protokoll bleiben bis zum Ende ihrer Aufbewahrungsfrist. Datensicherungen enthalten die Daten, bis sie ablaufen.",
+    "export_hint": "Laden Sie vorher bei Bedarf eine Auskunft herunter.",
+    "confirm_label": "Benutzername zur Bestätigung",
+    "submit": "Endgültig löschen",
+    "back": "Zur Kontenliste"
+  },
+  "list": {
+    "link": "Löschen …",
+    "status_erased": "gelöscht"
+  },
+  "errors": {
+    "wrong_username": "Der eingegebene Benutzername stimmt nicht überein. Es wurde nichts gelöscht.",
+    "active": {
+      "title": "Konto ist aktiv",
+      "message": "Nur deaktivierte Konten können gelöscht werden. Deaktivieren Sie das Konto zuerst. Es wurde nichts gelöscht."
+    },
+    "last_administrator": {
+      "title": "Letzte/r Administrator/in",
+      "message": "Es muss mindestens ein aktives Administratorkonto bleiben. Es wurde nichts gelöscht."
+    },
+    "busy": {
+      "title": "Bitte später erneut versuchen",
+      "message": "Gerade läuft die Löschung abgelaufener Daten. Bitte versuchen Sie es in einigen Minuten erneut. Es wurde nichts gelöscht."
+    }
+  }
+}

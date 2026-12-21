@@ -1,0 +1,18 @@
+{
+  "list": {
+    "submit": "Auskunft (JSON)"
+  },
+  "source": {
+    "mark": "von Erzieher/in bestätigt",
+    "report": "selbst gemeldet"
+  },
+  "range_action": {
+    "created": "eingetragen",
+    "cancelled": "storniert",
+    "ended": "beendet"
+  },
+  "audit_role": {
+    "actor": "selbst",
+    "target": "betroffen"
+  }
+}

@@ -72,7 +72,7 @@ void test('account lookup, role filtering, and administrator existence reflect t
   assert.equal((await findAccountById(database.pool, administrator.account.id))?.username, 'admin.one');
   assert.equal(await findAccountById(database.pool, '00000000-0000-4000-8000-000000000999'), null);
   assert.deepEqual(await listAccounts(database.pool, ['resident']), [
-    { id: resident.account.id, username: 'resident.one', role: 'resident', deactivatedAt: null }
+    { id: resident.account.id, username: 'resident.one', role: 'resident', deactivatedAt: null, erasedAt: null }
   ]);
   assert.equal((await listAccounts(database.pool, ['educator']))[0]?.id, educator.account.id);
   assert.equal(await anyAdministratorExists(database.pool), true);

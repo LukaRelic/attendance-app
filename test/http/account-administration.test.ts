@@ -264,10 +264,14 @@ void test('the account list shows status and the allowed actions', async (t) => 
     assert.match(rowOf(page.body, 'bert.verwaltung'), /<option value="administrator" selected>/);
   });
 
-  await t.test('a deactivated account has only "Reaktivieren"', () => {
+  // Stage 4b (user-accounts spec): a deactivated account also gets the export
+  // button and the erasure link, and nothing else.
+  await t.test('a deactivated account has only "Reaktivieren", the export and the erasure link', () => {
     const row = rowOf(page.body, 'dora.betreuerin');
-    assert.equal(row.match(/<form /g)?.length, 1);
+    assert.equal(row.match(/<form /g)?.length, 2);
     assert.ok(row.includes(`action="/accounts/${dora.id}/reactivate"`));
+    assert.ok(row.includes(`action="/accounts/${dora.id}/export"`));
+    assert.ok(row.includes(`href="/accounts/${dora.id}/erase"`));
     assert.match(row, /Reaktivieren/);
   });
 
@@ -279,10 +283,13 @@ void test('the account list shows status and the allowed actions', async (t) => 
     assert.doesNotMatch(row, /<select/);
   });
 
-  await t.test('the own account has no buttons', () => {
+  // Stage 4b (user-accounts spec): the own account has only the export button.
+  await t.test('the own account has only the export button', () => {
     const row = rowOf(page.body, 'anna.verwaltung');
     assert.match(row, /Eigenes Konto/);
-    assert.doesNotMatch(row, /<form /);
+    assert.equal(row.match(/<form /g)?.length, 1);
+    assert.ok(row.includes(`action="/accounts/${anna.id}/export"`));
+    assert.doesNotMatch(row, /\/erase"/);
   });
 });
 
