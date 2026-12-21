@@ -69,11 +69,15 @@ A run SHALL take a lock for the whole run. A second run while the lock is held S
 - **THEN** one completes and the other exits with an error without deleting anything
 
 ### Requirement: A failing kind leaves its data untouched
-When deleting one kind fails, that kind's transaction SHALL be rolled back completely, including its audit entry, and the run SHALL stop with a non-zero exit code without starting the later kinds. Kinds completed before it SHALL stay done.
+When deleting one kind fails, that kind's transaction SHALL be rolled back completely, including its audit entry, and the run SHALL stop with a non-zero exit code without starting the later kinds. Kinds completed before it SHALL stay done, and the command SHALL still print them and say that they are already deleted, or that nothing was deleted.
 
 #### Scenario: Failure part-way
 - **WHEN** deleting expired reports fails after some rows were deleted
 - **THEN** every report is still there, no `retention.purged` entry for reports exists, the later kinds are untouched and the exit code is non-zero
+
+#### Scenario: Output of a stopped run
+- **WHEN** marks were deleted and the run then stops at another kind
+- **THEN** the output lists the marks with their count, names the failed kind and says that the listed deletions have already happened
 
 ### Requirement: Expired accounts erased like a manual erasure
 The run SHALL erase deactivated resident accounts whose deactivation is older than their period, and deactivated staff accounts likewise, with the same rules and the same result as a manual erasure, writing `account.erased` with the actor label `cli:retention`.

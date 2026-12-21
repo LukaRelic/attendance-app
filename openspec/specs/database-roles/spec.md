@@ -68,6 +68,13 @@ Every function that runs with the rights of `attendance_purger` SHALL use the sc
 - **WHEN** the command runs again
 - **THEN** it creates nothing, prints no password and reports that the roles exist
 
+### Requirement: No superuser needed for the set-up
+The role-creation command SHALL work for a database administrator who owns the database and has `CREATEROLE`, without superuser rights. It SHALL leave that administrator without the owner role's rights.
+
+#### Scenario: Administrator without superuser rights
+- **WHEN** the command runs as the owner of the database, who has `CREATEROLE` but is no superuser
+- **THEN** the roles are created, `attendance_owner` owns the `public` schema, and the administrator can't act as `attendance_owner` afterwards without granting it to themselves
+
 ### Requirement: Migrations need the roles
 Migrations SHALL stop before applying anything, with a clear error naming the missing roles and the role-creation command, when any of the four roles is missing or when they are not run as `attendance_owner`.
 

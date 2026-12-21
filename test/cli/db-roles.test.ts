@@ -3,8 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { createPool } from '../../src/db/pool.ts';
+import { createPool, withTransaction } from '../../src/db/pool.ts';
 import { DATABASE_ROLES } from '../../src/db/rights.ts';
+import { ensureDatabaseRoles, handOverPublicSchema } from '../../src/db/roles.ts';
 import { ensureTestRoles, requireSuperuserUrl } from '../helpers/db.ts';
 
 const commandPath = fileURLToPath(new URL('../../src/cli/db-roles.ts', import.meta.url));
@@ -58,6 +59,58 @@ void test('db:roles hands the public schema of a new database to the owner and r
     app_can_create: false,
     public_can_create: false
   });
+});
+
+void test('a database administrator who is no superuser can set up the roles, also twice', async (context) => {
+  const superuserUrl = requireSuperuserUrl();
+  const adminPool = createPool(superuserUrl);
+  const suffix = randomBytes(8).toString('hex');
+  // Own names, because the real roles are cluster-wide and other test files use them.
+  const names = {
+    owner: `t_owner_${suffix}`, app: `t_app_${suffix}`, retention: `t_retention_${suffix}`, purger: `t_purger_${suffix}`
+  };
+  const hostedAdmin = `t_admin_${suffix}`;
+  const databaseName = `t_db_${suffix}`;
+  const password = randomBytes(12).toString('hex');
+  await adminPool.query(`CREATE ROLE ${hostedAdmin} LOGIN CREATEROLE CREATEDB PASSWORD '${password}'`);
+  await adminPool.query(`CREATE DATABASE ${databaseName} OWNER ${hostedAdmin}`);
+  const url = new URL(superuserUrl);
+  url.pathname = `/${databaseName}`;
+  url.username = hostedAdmin;
+  url.password = password;
+  url.searchParams.delete('options');
+  const hostedPool = createPool(url.toString());
+  context.after(async () => {
+    await hostedPool.end();
+    try {
+      await adminPool.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+      await adminPool.query(`DROP ROLE IF EXISTS ${Object.values(names).join(', ')}`);
+      await adminPool.query(`DROP ROLE IF EXISTS ${hostedAdmin}`);
+    } finally {
+      await adminPool.end();
+    }
+  });
+
+  for (const expected of [Object.values(names), []]) {
+    const created = await withTransaction(hostedPool, async (client) => {
+      const result = await ensureDatabaseRoles(client, { passwords: true, names });
+      await handOverPublicSchema(client, names);
+      return result.created;
+    });
+    assert.deepEqual([...created].sort(), [...expected].sort());
+
+    const state = await hostedPool.query<Record<string, unknown>>(
+      `SELECT nspowner::regrole::text AS owner,
+         has_schema_privilege($1, 'public', 'CREATE') AS app_can_create,
+         pg_has_role(current_user, $2, 'SET') AS keeps_owner_rights,
+         pg_has_role(current_user, $2, 'USAGE') AS inherits_owner_rights
+       FROM pg_namespace WHERE nspname = 'public'`,
+      [names.app, names.owner]
+    );
+    assert.deepEqual(state.rows, [{
+      owner: names.owner, app_can_create: false, keeps_owner_rights: false, inherits_owner_rights: false
+    }]);
+  }
 });
 
 void test('db:roles exits 1 for a missing or invalid argument without printing it', () => {

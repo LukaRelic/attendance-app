@@ -56,7 +56,7 @@ The application uses four PostgreSQL roles with fixed names. None of them is a s
 
 Before creating the roles, check that the server doesn't log the statements, because `CREATE ROLE … PASSWORD` would end up in the log. As a database administrator, run `SHOW log_statement;` and `SHOW log_min_duration_statement;`. `log_statement` must be `none` (`ddl`, `mod` and `all` log `CREATE ROLE`), and `log_min_duration_statement` must be `-1`. Change them first if needed.
 
-Then create the roles once with a database administrator's connection URL:
+Then create the roles once with a database administrator's connection URL. On a hosted database this doesn't have to be a superuser: a user that owns the database and has `CREATEROLE` is enough.
 
 ```sh
 npm run db:roles -- <admin connection URL>
@@ -79,6 +79,8 @@ Preview the counts without changing any data or writing audit entries:
 ```sh
 npm run retention -- --dry-run
 ```
+
+If a run stops at one kind of data, the kinds listed in its output are already deleted and the rest is unchanged.
 
 Retention periods are placeholders until explicitly approved. `RETENTION_ALLOW_PLACEHOLDER=true` lets the command use them and is for tests and staging with invented data only; leave it unset or `false` otherwise. Deleted data may still exist in backups until those backups expire. Backup retention and expiry are addressed in stage 5.
 

@@ -73,7 +73,40 @@ void test('retention CLI refuses placeholders without opt-in and does not print 
   const result = run(database.retentionConnectionString);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Platzhalter/);
+  assert.match(result.stderr, /Es wurde nichts gelöscht/);
+  assert.equal(result.stdout, '');
   assert.equal(`${result.stdout}${result.stderr}`.includes('lina.beispiel'), false);
   assert.equal(`${result.stdout}${result.stderr}`.includes(database.retentionConnectionString), false);
   assert.deepEqual(await snapshotAll(database), before);
+});
+
+void test('retention CLI that stops part-way lists what it already deleted', async (context) => {
+  const database = await createTestDatabase();
+  context.after(database.close);
+  for (const kind of ['marks', 'corrections', 'reports']) await setPeriod(database, kind, 30, 'approved');
+  await setPeriod(database, 'excuses', 0, 'approved');
+  const roomId = await insertRoom(database.superPool, 'Birke', 1);
+  const educatorId = await insertUser(database.superPool, { username: 'erik.betreuer', role: 'educator' });
+  const resident = await insertResident(database.superPool, {
+    username: 'lina.beispiel', firstName: 'Lina', familyName: 'Beispiel', roomId
+  });
+  await database.superPool.query(
+    `INSERT INTO attendance_marks (check_date, resident_id, state, version, marked_by, marked_at)
+     VALUES ('2000-01-01', $1, 'present', 1, $2, now())`,
+    [resident.residentId, educatorId]
+  );
+
+  const dryRun = run(database.retentionConnectionString, ['--dry-run']);
+  assert.equal(dryRun.status, 1);
+  assert.match(dryRun.stdout, /^marks: .* 1 Einträge würden gelöscht\./);
+  assert.doesNotMatch(dryRun.stderr, /bereits erfolgt/);
+
+  const result = run(database.retentionConnectionString);
+  assert.equal(result.status, 1);
+  const lines = result.stdout.trim().split('\n');
+  assert.deepEqual(lines.map((line) => line.split(':')[0]), ['marks', 'corrections', 'reports']);
+  assert.match(lines[0]!, /1 Einträge gelöscht/);
+  assert.match(result.stderr, /excuses fehlgeschlagen: Aufbewahrungsfrist ist ungültig/);
+  assert.match(result.stderr, /oben genannten Löschungen sind bereits erfolgt/);
+  assert.equal((await database.superPool.query('SELECT 1 FROM attendance_marks')).rowCount, 0);
 });

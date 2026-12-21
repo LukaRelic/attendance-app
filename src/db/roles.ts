@@ -52,3 +52,28 @@ export async function ensureDatabaseRoles(
   await client.query('RELEASE SAVEPOINT ensure_database_roles');
   return { created, passwords };
 }
+
+/**
+ * Makes the owner role own the database's public schema, so its migrations can
+ * grant on it, and stops everyone else from creating objects there. Call it
+ * inside a transaction.
+ *
+ * Only a role that may SET ROLE to the new owner can hand a schema over. A
+ * hosted database's administrator is often no superuser and lacks that right
+ * even for roles it created, so it is given for the hand-over and taken back.
+ */
+export async function handOverPublicSchema(
+  client: PoolClient,
+  names: DatabaseRoleNames = DATABASE_ROLES
+): Promise<void> {
+  const owner = client.escapeIdentifier(names.owner);
+  const allowed = await client.query<{ allowed: boolean }>(
+    "SELECT pg_has_role(current_user, $1, 'SET') AS allowed",
+    [names.owner]
+  );
+  const grantNeeded = allowed.rows[0]?.allowed !== true;
+  if (grantNeeded) await client.query(`GRANT ${owner} TO CURRENT_USER WITH INHERIT TRUE, SET TRUE`);
+  await client.query(`ALTER SCHEMA public OWNER TO ${owner}`);
+  await client.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
+  if (grantNeeded) await client.query(`REVOKE ${owner} FROM CURRENT_USER`);
+}

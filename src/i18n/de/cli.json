@@ -24,6 +24,8 @@
     "summary": "Aufbewahrungslauf abgeschlossen.",
     "dry_run_summary": "Testlauf abgeschlossen; es wurde nichts geändert.",
     "failed": "Aufbewahrung für {kind} fehlgeschlagen: {reason}",
+    "stopped_partway": "Der Lauf wurde abgebrochen. Die oben genannten Löschungen sind bereits erfolgt, alles Weitere ist unverändert.",
+    "stopped_unchanged": "Der Lauf wurde abgebrochen. Es wurde nichts gelöscht.",
     "missing_period": "Aufbewahrungsfrist fehlt.",
     "invalid_period": "Aufbewahrungsfrist ist ungültig.",
     "placeholder": "Aufbewahrungsfristen sind Platzhalter.",
