@@ -156,7 +156,7 @@ export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOpt
     const room = await findRoomById(pool, page.roomId);
     if (!room) return notFound(reply);
     const [marks, neighbours, doneRoom] = await Promise.all([
-      listRoomMarks(pool, page.date, room.id),
+      listRoomMarks(pool, page.date, room.id, now()),
       findNeighbourRooms(pool, room.position),
       page.doneRoomId ? findRoomById(pool, page.doneRoomId) : Promise.resolve(null)
     ]);
@@ -221,7 +221,7 @@ export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOpt
       const instant = now();
       const date = visibleDate(request.params.date, instant);
       if (!date) return notFound(reply);
-      const rooms = await listCheckOverview(pool, date);
+      const rooms = await listCheckOverview(pool, date, instant);
       const done = request.query.done;
       const doneRoom = typeof done === 'string' && UUID_PATTERN.test(done)
         ? rooms.find((room) => room.id === done) ?? null

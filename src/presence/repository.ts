@@ -55,7 +55,7 @@ export function storeReport(
     if (!row) return { kind: 'no_resident' };
     const resident: ResidentRef = { id: row.id, userId: row.user_id };
 
-    const latest = await findLatestReport(client, resident.id);
+    const latest = await findLatestReport(client, resident.id, input.now);
     if (latest?.state === input.state) return { kind: 'unchanged' };
 
     const recent = await client.query<{ count: number }>(
@@ -117,13 +117,16 @@ async function recordFirstReportAfterReset(client: PoolClient, resident: Residen
   });
 }
 
-export async function findLatestReport(db: Queryable, residentId: string): Promise<PresenceReport | null> {
+export async function findLatestReport(db: Queryable, residentId: string, now: Date): Promise<PresenceReport | null> {
   const result = await db.query<ReportRow>(
     `SELECT state, reported_at FROM presence_reports
      WHERE resident_id = $1
+       AND reported_at >= (
+         SELECT cutoff_at FROM retention_cutoffs($2::timestamptz) WHERE kind = 'reports'
+       )
      ORDER BY reported_at DESC, id DESC
      LIMIT 1`,
-    [residentId]
+    [residentId, now]
   );
   const row = result.rows[0];
   return row ? toReport(row) : null;
@@ -133,13 +136,17 @@ export async function findLatestReport(db: Queryable, residentId: string): Promi
 export async function listReportsSince(
   db: Queryable,
   residentId: string,
-  since: Date
+  since: Date,
+  now: Date
 ): Promise<PresenceReport[]> {
   const result = await db.query<ReportRow>(
     `SELECT state, reported_at FROM presence_reports
      WHERE resident_id = $1 AND reported_at >= $2
+       AND reported_at >= (
+         SELECT cutoff_at FROM retention_cutoffs($3::timestamptz) WHERE kind = 'reports'
+       )
      ORDER BY reported_at DESC, id DESC`,
-    [residentId, since]
+    [residentId, since, now]
   );
   return result.rows.map(toReport);
 }

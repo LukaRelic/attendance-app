@@ -420,10 +420,7 @@ void test('corrections', async (t) => {
       assert.deepEqual(entries[index]!.details, {
         residentId: resident.id,
         checkDate: DATE,
-        from: 'absent',
-        to: 'present',
-        reason,
-        previousMarkedBy: educator.id
+        reason
       });
       assert.deepEqual(stored[index], {
         check_date: DATE,

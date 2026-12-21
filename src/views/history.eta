@@ -9,7 +9,7 @@
 </nav>
 <form class="history-date-form" method="get" action="/history">
   <label for="history-date"><%= it.t('history.page.date_label') %></label>
-  <input id="history-date" name="date" type="date" max="<%= it.maxDate %>" value="<%= it.date %>" required>
+  <input id="history-date" name="date" type="date" min="<%= it.minDate %>" max="<%= it.maxDate %>" value="<%= it.date %>" required>
   <button type="submit"><%= it.t('history.page.date_submit') %></button>
 </form>
 <dl class="check-counts">
