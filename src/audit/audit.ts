@@ -30,12 +30,15 @@ export type AuditAction =
   | 'absence.excused'
   | 'absence.cancelled'
   | 'absence.ended'
-  | 'history.viewed';
+  | 'history.viewed'
+  | 'retention.purged'
+  | 'account.exported'
+  | 'account.erased';
 
 export interface AuditEntry {
   action: AuditAction;
   actorUserId?: string | null;
-  actorLabel?: 'cli:create-admin' | 'cli:recover-admin' | null;
+  actorLabel?: 'cli:create-admin' | 'cli:recover-admin' | 'cli:retention' | null;
   targetUserId?: string | null;
   details?: Record<string, string | number | boolean>;
 }
