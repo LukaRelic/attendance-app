@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { Pool } from 'pg';
 import { migrate } from '../../src/db/migrate.ts';
@@ -26,22 +27,46 @@ void test('migrate applies each migration once', async (context) => {
     }
   });
 
-  assert.deepEqual(await migrate(pool), [
+  const previousVersions = [
     '0001_initial',
     '0002_login_protection',
     '0003_rooms_residents_check',
     '0004_presence_reports'
-  ]);
+  ];
+  await pool.query(`
+    CREATE TABLE schema_migrations (
+      version text PRIMARY KEY,
+      applied_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
+  for (const version of previousVersions) {
+    const sql = await readFile(
+      new URL(`../../migrations/${version}.sql`, import.meta.url),
+      'utf8'
+    );
+    await pool.query(sql);
+    await pool.query('INSERT INTO schema_migrations (version) VALUES ($1)', [version]);
+  }
+  await pool.query(
+    `INSERT INTO users (username, role, password_hash, must_change_password)
+     VALUES
+       ('existing.educator', 'educator', 'invented-hash', false),
+       ('existing.resident', 'resident', 'invented-hash', false)`
+  );
+
+  assert.deepEqual(await migrate(pool), ['0005_administration_history']);
   assert.deepEqual(await migrate(pool), []);
   const migrations = await pool.query<{ version: string }>(
     'SELECT version FROM schema_migrations ORDER BY version'
   );
   assert.deepEqual(migrations.rows.map((row) => row.version), [
-    '0001_initial',
-    '0002_login_protection',
-    '0003_rooms_residents_check',
-    '0004_presence_reports'
+    ...previousVersions,
+    '0005_administration_history'
   ]);
+  const accounts = await pool.query<{ deactivated_at: Date | null }>(
+    'SELECT deactivated_at FROM users ORDER BY username'
+  );
+  assert.deepEqual(accounts.rows, [{ deactivated_at: null }, { deactivated_at: null }]);
 });
 
 void test('initial schema enforces checks and an append-only audit log', async (context) => {
