@@ -25,6 +25,19 @@ void test('applyMark stores only successful corrections alongside the existing a
   const correctingEducator = await createEducator(pool, 'educator.correcting');
   const firstAt = new Date('2027-01-14T19:00:00Z');
   const correctedAt = new Date('2027-01-14T20:30:00Z');
+  const oldDetails = {
+    residentId: resident.id,
+    checkDate: '2027-01-13',
+    from: 'absent',
+    to: 'present',
+    reason: 'mistap',
+    previousMarkedBy: previousEducator
+  };
+  await pool.query(
+    `INSERT INTO audit_log (action, actor_user_id, target_user_id, details)
+     VALUES ('attendance.corrected', $1, $2, $3)`,
+    [correctingEducator, resident.userId, oldDetails]
+  );
 
   const input = {
     checkDate: '2027-01-14' as const,
@@ -112,16 +125,16 @@ void test('applyMark stores only successful corrections alongside the existing a
     `SELECT actor_user_id, target_user_id, details FROM audit_log
      WHERE action = 'attendance.corrected'`
   );
-  assert.deepEqual(audit.rows, [{
-    actor_user_id: correctingEducator,
-    target_user_id: resident.userId,
-    details: {
-      residentId: resident.id,
-      checkDate: '2027-01-14',
-      from: 'absent',
-      to: 'present',
-      reason: 'returned_later',
-      previousMarkedBy: previousEducator
+  assert.deepEqual(audit.rows, [
+    { actor_user_id: correctingEducator, target_user_id: resident.userId, details: oldDetails },
+    {
+      actor_user_id: correctingEducator,
+      target_user_id: resident.userId,
+      details: {
+        residentId: resident.id,
+        checkDate: '2027-01-14',
+        reason: 'returned_later'
+      }
     }
-  }]);
+  ]);
 });

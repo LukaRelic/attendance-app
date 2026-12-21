@@ -137,10 +137,7 @@ export function applyMark(pool: Pool, input: MarkInput): Promise<MarkResult> {
       details: {
         residentId: input.residentId,
         checkDate: input.checkDate,
-        from: current.state,
-        to: input.state,
-        reason: input.reason,
-        previousMarkedBy: current.markedBy
+        reason: input.reason
       }
     });
     return { kind: 'saved', roomId, firstMark: false };
@@ -176,7 +173,7 @@ export interface CheckOverviewRoom {
 }
 
 /** Current room membership and marks for one check date, including empty rooms. */
-export async function listCheckOverview(db: Queryable, checkDate: CheckDate): Promise<CheckOverviewRoom[]> {
+export async function listCheckOverview(db: Queryable, checkDate: CheckDate, now: Date): Promise<CheckOverviewRoom[]> {
   const result = await db.query<{
     room_id: string;
     room_name: string;
@@ -204,6 +201,9 @@ export async function listCheckOverview(db: Queryable, checkDate: CheckDate): Pr
      LEFT JOIN LATERAL (
        SELECT state, reported_at FROM presence_reports
        WHERE resident_id = residents.id
+         AND reported_at >= (
+           SELECT cutoff_at FROM retention_cutoffs($2::timestamptz) WHERE kind = 'reports'
+         )
        ORDER BY reported_at DESC, id DESC
        LIMIT 1
      ) latest_report ON TRUE
@@ -214,7 +214,7 @@ export async function listCheckOverview(db: Queryable, checkDate: CheckDate): Pr
        LIMIT 1
      ) excused ON TRUE
      ORDER BY rooms.position, residents.family_name, residents.first_name, residents.id`,
-    [checkDate]
+    [checkDate, now]
   );
   const rooms = new Map<string, CheckOverviewRoom>();
   for (const row of result.rows) {
@@ -240,7 +240,12 @@ export async function listCheckOverview(db: Queryable, checkDate: CheckDate): Pr
 }
 
 /** The room's current residents by family name and first name, with their mark for the date. */
-export async function listRoomMarks(db: Queryable, checkDate: CheckDate, roomId: string): Promise<RoomResidentMark[]> {
+export async function listRoomMarks(
+  db: Queryable,
+  checkDate: CheckDate,
+  roomId: string,
+  now: Date
+): Promise<RoomResidentMark[]> {
   const result = await db.query<{
     id: string;
     first_name: string;
@@ -268,6 +273,9 @@ export async function listRoomMarks(db: Queryable, checkDate: CheckDate, roomId:
      LEFT JOIN LATERAL (
        SELECT state, reported_at FROM presence_reports
        WHERE resident_id = residents.id
+         AND reported_at >= (
+           SELECT cutoff_at FROM retention_cutoffs($3::timestamptz) WHERE kind = 'reports'
+         )
        ORDER BY reported_at DESC, id DESC
        LIMIT 1
      ) latest_report ON TRUE
@@ -279,7 +287,7 @@ export async function listRoomMarks(db: Queryable, checkDate: CheckDate, roomId:
      ) excused ON TRUE
      WHERE residents.room_id = $2
      ORDER BY residents.family_name, residents.first_name, residents.id`,
-    [checkDate, roomId]
+    [checkDate, roomId, now]
   );
   return result.rows.map((row) => ({
     residentId: row.id,

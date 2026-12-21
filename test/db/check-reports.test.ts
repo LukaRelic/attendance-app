@@ -4,6 +4,8 @@ import { listCheckOverview, listRoomMarks } from '../../src/check/repository.ts'
 import { createTestDatabase } from '../helpers/db.ts';
 import { createTestResident, createTestRoom } from '../helpers/facility.ts';
 
+const NOW = new Date('2027-01-14T19:04:00Z');
+
 void test('check queries return each resident’s latest report regardless of age', async (context) => {
   const database = await createTestDatabase();
   context.after(database.close);
@@ -27,14 +29,14 @@ void test('check queries return each resident’s latest report regardless of ag
     [newestByTime.id, newestAt, oldAt, oldReport.id, oldAt]
   );
 
-  const roomMarks = await listRoomMarks(pool, '2027-01-14', room.id);
+  const roomMarks = await listRoomMarks(pool, '2027-01-14', room.id, NOW);
   assert.deepEqual(roomMarks.map(({ residentId, latestReport }) => [residentId, latestReport]), [
     [newestByTime.id, { state: 'returned', reportedAt: newestAt }],
     [oldReport.id, { state: 'left', reportedAt: oldAt }],
     [noReport.id, null]
   ]);
 
-  const overview = await listCheckOverview(pool, '2027-01-14');
+  const overview = await listCheckOverview(pool, '2027-01-14', NOW);
   assert.deepEqual(overview[0]?.residents.map(({ id, latestReport }) => [id, latestReport]), [
     [newestByTime.id, { state: 'returned', reportedAt: newestAt }],
     [oldReport.id, { state: 'left', reportedAt: oldAt }],

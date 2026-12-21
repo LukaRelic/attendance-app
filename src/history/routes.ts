@@ -13,6 +13,7 @@ import type { CheckDate } from '../check/check-day.ts';
 import type { MarkState, ReasonCode } from '../check/repository.ts';
 import { render } from '../http/render.ts';
 import { t } from '../i18n/index.ts';
+import { findCutoffDate } from '../retention/cutoffs.ts';
 import { listCorrections, listHistory } from './repository.ts';
 
 export interface HistoryRouteOptions {
@@ -57,11 +58,13 @@ function residentName(person: { familyName: string; firstName: string }): string
 export function registerHistoryRoutes(app: FastifyInstance, options: HistoryRouteOptions): void {
   const { pool, now } = options;
 
-  /** A real calendar date before the open check, otherwise null. */
-  function pastDate(value: unknown, instant: Date): CheckDate | null {
+  /** A real calendar date inside the marks period and before the open check. */
+  async function pastDate(value: unknown, instant: Date): Promise<CheckDate | null> {
     if (typeof value !== 'string') return null;
     const date = parseCheckDate(value);
-    return date !== null && date < openCheckDate(instant) ? date : null;
+    if (date === null || date >= openCheckDate(instant)) return null;
+    const cutoff = await findCutoffDate(pool, 'marks', instant);
+    return cutoff !== null && date >= cutoff ? date : null;
   }
 
   app.get<{ Querystring: Record<string, unknown> }>(
@@ -72,7 +75,7 @@ export function registerHistoryRoutes(app: FastifyInstance, options: HistoryRout
       if (!Object.hasOwn(request.query, 'date')) {
         return reply.redirect(historyUrl(lastClosedCheckDate(instant)), 303);
       }
-      const date = pastDate(request.query.date, instant);
+      const date = await pastDate(request.query.date, instant);
       if (!date) return notFound(reply);
       return reply.redirect(historyUrl(date), 303);
     }
@@ -85,7 +88,7 @@ export function registerHistoryRoutes(app: FastifyInstance, options: HistoryRout
       const user = request.user;
       if (!user) throw new Error('Access check let a request without a user through');
       const instant = now();
-      const date = pastDate(request.params.date, instant);
+      const date = await pastDate(request.params.date, instant);
       if (!date) return notFound(reply);
 
       // Every view is recorded before anything is shown (decision 7a).
@@ -96,17 +99,19 @@ export function registerHistoryRoutes(app: FastifyInstance, options: HistoryRout
       });
 
       const [rooms, corrections] = await Promise.all([
-        listHistory(pool, date),
-        listCorrections(pool, date)
+        listHistory(pool, date, instant),
+        listCorrections(pool, date, instant)
       ]);
       const residents = rooms.flatMap((room) => room.residents);
       const next = addDays(date, 1);
+      const minDate = await findCutoffDate(pool, 'marks', instant);
 
       return render(reply, 'history', {
         title: t('history.page.title', { date: formatDate(date) }),
         heading: t('history.page.heading', { date: formatDate(date) }),
         statusLabel: t('check.room.closed'),
         date,
+        minDate,
         maxDate: lastClosedCheckDate(instant),
         previous: { url: historyUrl(addDays(date, -1)), label: t('history.page.previous') },
         next: next < openCheckDate(instant)
