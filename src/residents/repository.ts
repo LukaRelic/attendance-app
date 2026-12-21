@@ -91,6 +91,20 @@ export async function findResidentById(db: Queryable, id: string): Promise<Resid
   return row ? toResident(row) : null;
 }
 
+/** Like findResidentById, but null when the resident's account is deactivated. */
+export async function findActiveResidentById(db: Queryable, id: string): Promise<Resident | null> {
+  const result = await db.query<ResidentRow>(
+    `SELECT residents.id, residents.user_id, users.username,
+       residents.first_name, residents.family_name, residents.room_id
+     FROM residents
+     JOIN users ON users.id = residents.user_id
+     WHERE residents.id = $1 AND users.deactivated_at IS NULL`,
+    [id]
+  );
+  const row = result.rows[0];
+  return row ? toResident(row) : null;
+}
+
 export async function listResidentsByRoom(db: Queryable): Promise<Resident[]> {
   const result = await db.query<ResidentRow>(
     `SELECT residents.id, residents.user_id, users.username,

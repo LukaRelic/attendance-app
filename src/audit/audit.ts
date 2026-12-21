@@ -21,7 +21,15 @@ export type AuditAction =
   | 'resident.moved'
   | 'attendance.corrected'
   | 'presence.reported_after_reset'
-  | 'presence.rate_limited';
+  | 'presence.rate_limited'
+  | 'account.deactivated'
+  | 'account.reactivated'
+  | 'account.role_changed'
+  | 'room.updated'
+  | 'resident.renamed'
+  | 'absence.excused'
+  | 'absence.cancelled'
+  | 'history.viewed';
 
 export interface AuditEntry {
   action: AuditAction;

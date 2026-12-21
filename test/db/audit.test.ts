@@ -91,6 +91,32 @@ void test('recordAudit persists each stage 3 action and still rejects unknown on
   );
 });
 
+void test('recordAudit persists each administration history action', async (context) => {
+  const database = await createTestDatabase();
+  context.after(database.close);
+
+  const actions: AuditAction[] = [
+    'account.deactivated',
+    'account.reactivated',
+    'account.role_changed',
+    'room.updated',
+    'resident.renamed',
+    'absence.excused',
+    'absence.cancelled',
+    'history.viewed'
+  ];
+  for (const action of actions) {
+    await recordAudit(database.pool, { action });
+  }
+  const result = await database.pool.query<{ action: string }>(
+    'SELECT action FROM audit_log ORDER BY id'
+  );
+  assert.deepEqual(result.rows.map((row) => row.action), actions);
+  await assert.rejects(
+    recordAudit(database.pool, { action: 'account.deactivatedx' as AuditAction })
+  );
+});
+
 void test('recordAudit persists each stage 2 action', async (context) => {
   const database = await createTestDatabase();
   context.after(database.close);
