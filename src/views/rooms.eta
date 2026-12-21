@@ -30,6 +30,18 @@
   <% for (const room of it.rooms) { %>
     <li>
       <h3><%= it.t('rooms.list.room_heading', { position: room.position, name: room.name }) %></h3>
+      <form method="post" action="/rooms/<%= room.id %>">
+        <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+        <p>
+          <label for="room-name-<%= room.id %>"><%= it.t('rooms.update.name') %></label>
+          <input id="room-name-<%= room.id %>" name="name" type="text" maxlength="200" value="<%= room.name %>" required>
+        </p>
+        <p>
+          <label for="room-position-<%= room.id %>"><%= it.t('rooms.update.position') %></label>
+          <input id="room-position-<%= room.id %>" name="position" type="text" inputmode="numeric" maxlength="10" value="<%= room.position %>" required>
+        </p>
+        <button type="submit"><%= it.t('rooms.update.submit') %></button>
+      </form>
       <% if (room.residents.length === 0) { %>
       <p><%= it.t('rooms.list.no_residents') %></p>
       <% } else { %>
@@ -37,6 +49,18 @@
       <% for (const resident of room.residents) { %>
         <li>
           <%= it.t('rooms.list.resident', { familyName: resident.familyName, firstName: resident.firstName, username: resident.username }) %>
+          <form method="post" action="/residents/<%= resident.id %>/name">
+            <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+            <p>
+              <label for="resident-first-name-<%= resident.id %>"><%= it.t('residents.rename.first_name') %></label>
+              <input id="resident-first-name-<%= resident.id %>" name="firstName" type="text" maxlength="200" value="<%= resident.firstName %>" required>
+            </p>
+            <p>
+              <label for="resident-family-name-<%= resident.id %>"><%= it.t('residents.rename.family_name') %></label>
+              <input id="resident-family-name-<%= resident.id %>" name="familyName" type="text" maxlength="200" value="<%= resident.familyName %>" required>
+            </p>
+            <button type="submit"><%= it.t('residents.rename.submit') %></button>
+          </form>
           <form method="post" action="/residents/<%= resident.id %>/room">
             <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
             <label for="room-for-<%= resident.id %>"><%= it.t('rooms.move.room') %></label>

@@ -7,10 +7,11 @@ import { render } from '../http/render.ts';
 import { t } from '../i18n/index.ts';
 import {
   createResident,
-  findResidentById,
+  findActiveResidentById,
   InvalidUsernameError,
   listResidentsByRoom,
   moveResident,
+  renameResident,
   ResidentNotFoundError,
   RoomNotFoundError,
   UsernameTakenError
@@ -24,7 +25,8 @@ import {
   normalizeRoomName,
   parsePosition,
   RoomNameTakenError,
-  RoomPositionTakenError
+  RoomPositionTakenError,
+  updateRoom
 } from './repository.ts';
 
 export interface RoomRouteOptions {
@@ -47,6 +49,12 @@ interface ResidentBody {
 
 interface MoveBody {
   roomId?: string;
+  _csrf?: string;
+}
+
+interface RenameResidentBody {
+  firstName?: string;
+  familyName?: string;
   _csrf?: string;
 }
 
@@ -82,6 +90,18 @@ const moveResidentSchema = {
     required: ['roomId', '_csrf'],
     properties: {
       roomId: { type: 'string', maxLength: 64 },
+      _csrf: { type: 'string', maxLength: 128 }
+    }
+  }
+} as const;
+
+const renameResidentSchema = {
+  body: {
+    type: 'object',
+    required: ['firstName', 'familyName', '_csrf'],
+    properties: {
+      firstName: { type: 'string', maxLength: 200 },
+      familyName: { type: 'string', maxLength: 200 },
       _csrf: { type: 'string', maxLength: 128 }
     }
   }
@@ -184,6 +204,71 @@ export function registerRoomRoutes(app: FastifyInstance, options: RoomRouteOptio
         throw error;
       }
 
+      return reply.redirect('/rooms', 303);
+    }
+  );
+
+  app.post<{ Params: { id: string }; Body: RoomBody }>(
+    '/rooms/:id',
+    {
+      config: { access: ['administrator'] },
+      schema: createRoomSchema,
+      attachValidation: true
+    },
+    async (request, reply) => {
+      const user = requireUser(reply);
+      if (request.validationError) {
+        return renderRooms(reply, 400, {}, t('rooms.update.errors.invalid_input'));
+      }
+
+      const roomId = request.params.id;
+      if (!UUID_PATTERN.test(roomId)) {
+        return roomPageError(
+          reply,
+          404,
+          t('rooms.not_found.title'),
+          t('rooms.not_found.message')
+        );
+      }
+
+      const name = normalizeRoomName(request.body.name ?? '');
+      const position = parsePosition(request.body.position ?? '');
+      const values = { name: request.body.name ?? '', position: request.body.position ?? '' };
+      if (!isValidRoomName(name) || position === null) {
+        return renderRooms(reply, 400, values, t('rooms.update.errors.invalid_input'));
+      }
+
+      let result: Awaited<ReturnType<typeof updateRoom>>;
+      try {
+        result = await withTransaction(pool, async (client) => {
+          const outcome = await updateRoom(client, roomId, { name, position });
+          if (outcome.kind === 'updated') {
+            await recordAudit(client, {
+              action: 'room.updated',
+              actorUserId: user.id,
+              details: { roomId }
+            });
+          }
+          return outcome;
+        });
+      } catch (error) {
+        if (error instanceof RoomNameTakenError) {
+          return renderRooms(reply, 400, values, t('rooms.update.errors.name_taken'));
+        }
+        if (error instanceof RoomPositionTakenError) {
+          return renderRooms(reply, 400, values, t('rooms.update.errors.position_taken'));
+        }
+        throw error;
+      }
+
+      if (result.kind === 'not_found') {
+        return roomPageError(
+          reply,
+          404,
+          t('rooms.not_found.title'),
+          t('rooms.not_found.message')
+        );
+      }
       return reply.redirect('/rooms', 303);
     }
   );
@@ -324,7 +409,7 @@ export function registerRoomRoutes(app: FastifyInstance, options: RoomRouteOptio
 
       try {
         await withTransaction(pool, async (client) => {
-          const resident = await findResidentById(client, residentId);
+          const resident = await findActiveResidentById(client, residentId);
           if (!resident) throw new ResidentNotFoundError();
           const outcome = await moveResident(client, residentId, roomId);
           if (outcome !== 'unchanged') {
@@ -360,6 +445,60 @@ export function registerRoomRoutes(app: FastifyInstance, options: RoomRouteOptio
         throw error;
       }
 
+      return reply.redirect('/rooms', 303);
+    }
+  );
+
+  app.post<{ Params: { id: string }; Body: RenameResidentBody }>(
+    '/residents/:id/name',
+    {
+      config: { access: ['administrator'] },
+      schema: renameResidentSchema,
+      attachValidation: true
+    },
+    async (request, reply) => {
+      const user = requireUser(reply);
+      if (request.validationError) {
+        return renderRooms(reply, 400, {}, t('residents.rename.errors.invalid_input'));
+      }
+
+      const residentId = request.params.id;
+      if (!UUID_PATTERN.test(residentId)) {
+        return roomPageError(
+          reply,
+          404,
+          t('residents.not_found.title'),
+          t('residents.not_found.message')
+        );
+      }
+
+      const firstName = normalizeName(request.body.firstName ?? '');
+      const familyName = normalizeName(request.body.familyName ?? '');
+      if (!isValidName(firstName) || !isValidName(familyName)) {
+        return renderRooms(reply, 400, {}, t('residents.rename.errors.invalid_name'));
+      }
+
+      const result = await withTransaction(pool, async (client) => {
+        const outcome = await renameResident(client, residentId, { firstName, familyName });
+        if (outcome.kind === 'renamed') {
+          await recordAudit(client, {
+            action: 'resident.renamed',
+            actorUserId: user.id,
+            targetUserId: outcome.userId,
+            details: { residentId }
+          });
+        }
+        return outcome;
+      });
+
+      if (result.kind === 'not_found') {
+        return roomPageError(
+          reply,
+          404,
+          t('residents.not_found.title'),
+          t('residents.not_found.message')
+        );
+      }
       return reply.redirect('/rooms', 303);
     }
   );

@@ -39,6 +39,14 @@ const ROUTES: readonly RouteCase[] = [
     fields: () => ({ name: 'Kastanie', position: '40' }),
     allowedStatus: 303
   },
+  {
+    method: 'POST',
+    pattern: '/rooms/:id',
+    allowed: 'administrator',
+    url: (fixture) => `/rooms/${fixture.fromRoomId}`,
+    fields: () => ({ name: 'Ahorn Neu', position: '3' }),
+    allowedStatus: 303
+  },
   { method: 'GET', pattern: '/residents/new', allowed: 'administrator', url: () => '/residents/new', allowedStatus: 200 },
   {
     method: 'POST',
@@ -59,6 +67,14 @@ const ROUTES: readonly RouteCase[] = [
     allowed: 'administrator',
     url: (fixture) => `/residents/${fixture.residentId}/room`,
     fields: (fixture) => ({ roomId: fixture.toRoomId }),
+    allowedStatus: 303
+  },
+  {
+    method: 'POST',
+    pattern: '/residents/:id/name',
+    allowed: 'administrator',
+    url: (fixture) => `/residents/${fixture.residentId}/name`,
+    fields: () => ({ firstName: 'Lina', familyName: 'Probestein' }),
     allowedStatus: 303
   },
   { method: 'GET', pattern: '/check', allowed: 'educator', url: () => '/check', allowedStatus: 303 },
@@ -115,8 +131,27 @@ async function snapshot(testApp: TestApp, residentId: string) {
        (SELECT count(*) FROM users) AS users,
        (SELECT count(*) FROM audit_log WHERE action <> 'access.denied') AS audit`
   );
-  const room = await testApp.pool.query<{ room_id: string }>('SELECT room_id FROM residents WHERE id = $1', [residentId]);
-  return { ...counts.rows[0], roomId: room.rows[0]?.room_id };
+  const resident = await testApp.pool.query<{
+    room_id: string;
+    first_name: string;
+    family_name: string;
+    room_name: string;
+    room_position: number;
+  }>(
+    `SELECT residents.room_id, residents.first_name, residents.family_name,
+       rooms.name AS room_name, rooms.position AS room_position
+     FROM residents JOIN rooms ON rooms.id = residents.room_id
+     WHERE residents.id = $1`,
+    [residentId]
+  );
+  return {
+    ...counts.rows[0],
+    roomId: resident.rows[0]?.room_id,
+    firstName: resident.rows[0]?.first_name,
+    familyName: resident.rows[0]?.family_name,
+    roomName: resident.rows[0]?.room_name,
+    roomPosition: resident.rows[0]?.room_position
+  };
 }
 
 async function deniedEntries(testApp: TestApp, actorId: string, method: string, pattern: string): Promise<number> {
