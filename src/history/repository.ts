@@ -26,7 +26,7 @@ export interface HistoryRoom {
  * opened. The window is the one of checkWindow(date), computed in the
  * database so that every calendar date works.
  */
-export async function listHistory(db: Queryable, date: CheckDate): Promise<HistoryRoom[]> {
+export async function listHistory(db: Queryable, date: CheckDate, now: Date): Promise<HistoryRoom[]> {
   const result = await db.query<{
     room_id: string;
     room_name: string;
@@ -43,8 +43,8 @@ export async function listHistory(db: Queryable, date: CheckDate): Promise<Histo
     excused_until: CheckDate | null;
   }>(
     `WITH check_window AS (
-       SELECT ($1::date + make_interval(hours => $2::int)) AT TIME ZONE $3 AS check_start,
-         ($1::date + 1 + make_interval(hours => $2::int)) AT TIME ZONE $3 AS check_end
+       SELECT ($1::date + make_interval(hours => $3::int)) AT TIME ZONE $4 AS check_start,
+         ($1::date + 1 + make_interval(hours => $3::int)) AT TIME ZONE $4 AS check_end
      )
      SELECT rooms.id AS room_id, rooms.name AS room_name, rooms.position,
        residents.id AS resident_id, residents.first_name, residents.family_name,
@@ -75,10 +75,13 @@ export async function listHistory(db: Queryable, date: CheckDate): Promise<Histo
        SELECT to_char(last_date, 'YYYY-MM-DD') AS last_date FROM excused_absences
        WHERE resident_id = residents.id AND cancelled_at IS NULL
          AND first_date <= $1 AND last_date >= $1
+         AND last_date >= (
+           SELECT cutoff_date FROM retention_cutoffs($2::timestamptz) WHERE kind = 'excuses'
+         )
        LIMIT 1
      ) excused ON TRUE
      ORDER BY rooms.position, residents.family_name, residents.first_name, residents.id`,
-    [date, CHECK_CLOSES_AT_HOUR, CHECK_TIME_ZONE]
+    [date, now, CHECK_CLOSES_AT_HOUR, CHECK_TIME_ZONE]
   );
 
   const rooms = new Map<string, HistoryRoom>();
@@ -122,7 +125,7 @@ export interface HistoryCorrection {
 }
 
 /** Ordered by corrected_at, id. */
-export async function listCorrections(db: Queryable, date: CheckDate): Promise<HistoryCorrection[]> {
+export async function listCorrections(db: Queryable, date: CheckDate, now: Date): Promise<HistoryCorrection[]> {
   const result = await db.query<{
     resident_id: string;
     first_name: string;
@@ -145,8 +148,11 @@ export async function listCorrections(db: Queryable, date: CheckDate): Promise<H
      JOIN users AS previous_user ON previous_user.id = attendance_corrections.previous_marked_by
      JOIN users AS correcting_user ON correcting_user.id = attendance_corrections.corrected_by
      WHERE attendance_corrections.check_date = $1
+       AND attendance_corrections.check_date >= (
+         SELECT cutoff_date FROM retention_cutoffs($2::timestamptz) WHERE kind = 'corrections'
+       )
      ORDER BY attendance_corrections.corrected_at, attendance_corrections.id`,
-    [date]
+    [date, now]
   );
   return result.rows.map((row) => ({
     residentId: row.resident_id,

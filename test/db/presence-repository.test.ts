@@ -97,8 +97,8 @@ void test('findResidentByUserId, findLatestReport and listReportsSince read only
   const { pool, lina, jonas } = await setup(context);
 
   assert.deepEqual(await findResidentByUserId(pool, lina.userId), { id: lina.id, userId: lina.userId });
-  assert.equal(await findLatestReport(pool, lina.id), null);
-  assert.deepEqual(await listReportsSince(pool, lina.id, T0), []);
+  assert.equal(await findLatestReport(pool, lina.id, T0), null);
+  assert.deepEqual(await listReportsSince(pool, lina.id, T0, T0), []);
 
   await storeReport(pool, { userId: lina.userId, state: 'left', now: minutesAfter(T0, 0) });
   await storeReport(pool, { userId: jonas.userId, state: 'left', now: minutesAfter(T0, 1) });
@@ -106,20 +106,20 @@ void test('findResidentByUserId, findLatestReport and listReportsSince read only
   await storeReport(pool, { userId: jonas.userId, state: 'returned', now: minutesAfter(T0, 3) });
   await storeReport(pool, { userId: lina.userId, state: 'left', now: minutesAfter(T0, 4) });
 
-  assert.deepEqual(await findLatestReport(pool, lina.id), { state: 'left', reportedAt: minutesAfter(T0, 4) });
-  assert.deepEqual(await findLatestReport(pool, jonas.id), { state: 'returned', reportedAt: minutesAfter(T0, 3) });
+  assert.deepEqual(await findLatestReport(pool, lina.id, T0), { state: 'left', reportedAt: minutesAfter(T0, 4) });
+  assert.deepEqual(await findLatestReport(pool, jonas.id, T0), { state: 'returned', reportedAt: minutesAfter(T0, 3) });
 
-  assert.deepEqual(await listReportsSince(pool, lina.id, T0), [
+  assert.deepEqual(await listReportsSince(pool, lina.id, T0, T0), [
     { state: 'left', reportedAt: minutesAfter(T0, 4) },
     { state: 'returned', reportedAt: minutesAfter(T0, 2) },
     { state: 'left', reportedAt: minutesAfter(T0, 0) }
   ]);
   // `since` is inclusive.
-  assert.deepEqual(await listReportsSince(pool, lina.id, minutesAfter(T0, 2)), [
+  assert.deepEqual(await listReportsSince(pool, lina.id, minutesAfter(T0, 2), T0), [
     { state: 'left', reportedAt: minutesAfter(T0, 4) },
     { state: 'returned', reportedAt: minutesAfter(T0, 2) }
   ]);
-  assert.deepEqual(await listReportsSince(pool, jonas.id, T0), [
+  assert.deepEqual(await listReportsSince(pool, jonas.id, T0, T0), [
     { state: 'returned', reportedAt: minutesAfter(T0, 3) },
     { state: 'left', reportedAt: minutesAfter(T0, 1) }
   ]);

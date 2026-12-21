@@ -83,9 +83,9 @@ export function registerPresenceRoutes(app: FastifyInstance, options: PresenceRo
     const today = viennaDateTime(instant).date;
     const since = viennaInstant(addDays(today, -(HISTORY_DAYS - 1)), 0);
     const [report, mark, history] = await Promise.all([
-      findLatestReport(pool, resident.id),
+      findLatestReport(pool, resident.id, instant),
       findMarkForResident(pool, resident.id, openCheckDate(instant)),
-      listReportsSince(pool, resident.id, since)
+      listReportsSince(pool, resident.id, since, instant)
     ]);
 
     // Before the first report nothing is shown. After that the newer of the

@@ -133,7 +133,7 @@ void test('history of past check dates', async (t) => {
     assert.deepEqual(forms, ['<form class="history-date-form" method="get" action="/history">']);
     assert.doesNotMatch(body, /method="post"|_csrf|\/mark/);
     assert.doesNotMatch(page.body, /<script/i);
-    assert.match(body, /<input id="history-date" name="date" type="date" max="2027-01-13" value="2027-01-07" required>/);
+    assert.match(body, /<input id="history-date" name="date" type="date" min="2026-01-14" max="2027-01-13" value="2027-01-07" required>/);
   });
 
   await t.test('previous and next day links stop before the open check', async () => {

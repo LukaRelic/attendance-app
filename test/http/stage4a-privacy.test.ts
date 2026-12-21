@@ -38,10 +38,7 @@ const DETAIL_KINDS: Record<string, Record<string, RegExp | Set<string>>> = {
   'attendance.corrected': {
     residentId: UUID,
     checkDate: DATE,
-    from: CODES,
-    to: CODES,
-    reason: CODES,
-    previousMarkedBy: UUID
+    reason: CODES
   },
   'login.failed': { reason: CODES }
 };
@@ -262,10 +259,7 @@ void test('stage 4a keeps names, passwords and tokens out of logs, error pages a
     assert.deepEqual(details('attendance.corrected'), [{
       residentId: zoe.id,
       checkDate: PAST_DATE,
-      from: 'absent',
-      to: 'present',
-      reason: 'returned_later',
-      previousMarkedBy: target.id
+      reason: 'returned_later'
     }]);
     assert.deepEqual(details('login.failed'), [{ reason: 'deactivated' }]);
   });
