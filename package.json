@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node src/server.ts",
     "migrate": "node src/cli/migrate.ts",
+    "db:roles": "node src/cli/db-roles.ts",
     "create-admin": "node src/cli/create-admin.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

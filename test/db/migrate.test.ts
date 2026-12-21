@@ -2,22 +2,27 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { Pool } from 'pg';
 import { migrate } from '../../src/db/migrate.ts';
 import { createPool } from '../../src/db/pool.ts';
-import { createTestDatabase } from '../helpers/db.ts';
+import { DATABASE_ROLES } from '../../src/db/rights.ts';
+import {
+  createRolePool,
+  createTestDatabase,
+  ensureTestRoles,
+  requireSuperuserUrl,
+  withRole
+} from '../helpers/db.ts';
+
+const permissionDenied = { code: '42501' };
 
 void test('migrate applies each migration once', async (context) => {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) throw new Error('DATABASE_URL is required for database tests');
+  const databaseUrl = requireSuperuserUrl();
 
   const schema = `t_${randomBytes(8).toString('hex')}`;
   const adminPool = createPool(databaseUrl);
-  await adminPool.query(`CREATE SCHEMA "${schema}"`);
-  const pool = new Pool({
-    connectionString: databaseUrl,
-    options: `-c search_path=${schema}`
-  });
+  await ensureTestRoles(adminPool);
+  await adminPool.query(`CREATE SCHEMA "${schema}" AUTHORIZATION ${DATABASE_ROLES.owner}`);
+  const pool = createRolePool(databaseUrl, schema, DATABASE_ROLES.owner);
   context.after(async () => {
     await pool.end();
     try {
@@ -54,7 +59,11 @@ void test('migrate applies each migration once', async (context) => {
        ('existing.resident', 'resident', 'invented-hash', false)`
   );
 
-  assert.deepEqual(await migrate(pool), ['0005_administration_history', '0006_end_absence_early']);
+  assert.deepEqual(await migrate(pool), [
+    '0005_administration_history',
+    '0006_end_absence_early',
+    '0007_database_roles'
+  ]);
   assert.deepEqual(await migrate(pool), []);
   const migrations = await pool.query<{ version: string }>(
     'SELECT version FROM schema_migrations ORDER BY version'
@@ -62,7 +71,8 @@ void test('migrate applies each migration once', async (context) => {
   assert.deepEqual(migrations.rows.map((row) => row.version), [
     ...previousVersions,
     '0005_administration_history',
-    '0006_end_absence_early'
+    '0006_end_absence_early',
+    '0007_database_roles'
   ]);
   const accounts = await pool.query<{ deactivated_at: Date | null }>(
     'SELECT deactivated_at FROM users ORDER BY username'
@@ -108,13 +118,31 @@ void test('initial schema enforces checks and an append-only audit log', async (
   const auditId = audit.rows[0]?.id;
   assert.ok(auditId);
 
+  // The owner has every table right, so the trigger is what refuses.
+  await withRole(database.superPool, DATABASE_ROLES.owner, async (owner) => {
+    await assert.rejects(
+      owner.query('UPDATE audit_log SET details = $1 WHERE id = $2', ['{}', auditId]),
+      /audit_log is append-only/
+    );
+    await assert.rejects(
+      owner.query('DELETE FROM audit_log WHERE id = $1', [auditId]),
+      /audit_log is append-only/
+    );
+    await assert.rejects(owner.query('TRUNCATE audit_log'), /audit_log is append-only/);
+  });
   await assert.rejects(
-    database.pool.query('UPDATE audit_log SET details = $1 WHERE id = $2', ['{}', auditId])
+    database.pool.query('UPDATE audit_log SET details = $1 WHERE id = $2', ['{}', auditId]),
+    permissionDenied
   );
-  await assert.rejects(database.pool.query('DELETE FROM audit_log WHERE id = $1', [auditId]));
-  await assert.rejects(database.pool.query('TRUNCATE audit_log'));
+  await assert.rejects(
+    database.pool.query('DELETE FROM audit_log WHERE id = $1', [auditId]),
+    permissionDenied
+  );
+  await assert.rejects(database.pool.query('TRUNCATE audit_log'), permissionDenied);
 
-  await database.pool.query('DELETE FROM users WHERE id = $1', [userId]);
+  // Only the purger may delete an account.
+  await withRole(database.superPool, DATABASE_ROLES.purger, (purger) =>
+    purger.query('DELETE FROM users WHERE id = $1', [userId]));
   const survivingAudit = await database.pool.query<{ id: string; target_user_id: string }>(
     'SELECT id, target_user_id FROM audit_log WHERE id = $1',
     [auditId]
@@ -226,9 +254,14 @@ void test('presence reports enforce their constraints and are append-only', asyn
   const before = await pool.query('SELECT * FROM presence_reports ORDER BY id');
   assert.equal(before.rowCount, 2);
 
-  await assert.rejects(pool.query(`UPDATE presence_reports SET state = 'returned'`), /append-only/);
-  await assert.rejects(pool.query('DELETE FROM presence_reports'), /append-only/);
-  await assert.rejects(pool.query('TRUNCATE presence_reports'), /append-only/);
+  await withRole(database.superPool, DATABASE_ROLES.owner, async (owner) => {
+    await assert.rejects(owner.query(`UPDATE presence_reports SET state = 'returned'`), /append-only/);
+    await assert.rejects(owner.query('DELETE FROM presence_reports'), /append-only/);
+    await assert.rejects(owner.query('TRUNCATE presence_reports'), /append-only/);
+  });
+  await assert.rejects(pool.query(`UPDATE presence_reports SET state = 'returned'`), permissionDenied);
+  await assert.rejects(pool.query('DELETE FROM presence_reports'), permissionDenied);
+  await assert.rejects(pool.query('TRUNCATE presence_reports'), permissionDenied);
 
   const after = await pool.query('SELECT * FROM presence_reports ORDER BY id');
   assert.deepEqual(after.rows, before.rows);

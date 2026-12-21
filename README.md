@@ -23,14 +23,58 @@ docker run --name attendance-postgres \
   -d postgres:17
 ```
 
-Set the connection string, run the migrations, then run all checks. The same database is used by database tests; each test helper creates and drops its own isolated schema.
+Run all checks with the superuser of that container as `DATABASE_URL`. The tests need a superuser: they create the four database roles below once (without login or password) if they are missing, give each test file its own schema owned by `attendance_owner`, and switch to `attendance_app` or another role with `SET ROLE`. Each test file drops its schema afterwards.
 
 ```sh
 export DATABASE_URL="postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/attendance"
-export NODE_ENV=development
-npm run migrate
 npm run check
 ```
+
+To run the app locally, create the roles and use their URLs as described in "Database roles":
+
+```sh
+npm run db:roles -- "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/attendance"
+export MIGRATION_DATABASE_URL="postgres://attendance_owner:<password>@localhost:5432/attendance"
+npm run migrate
+export DATABASE_URL="postgres://attendance_app:<password>@localhost:5432/attendance"
+export NODE_ENV=development
+npm start
+```
+
+Set `DATABASE_URL` back to the superuser before running the tests again.
+
+## Database roles
+
+The application uses four PostgreSQL roles with fixed names. None of them is a superuser or may create roles or databases.
+
+| Role | Login | Used by | Rights |
+|---|---|---|---|
+| `attendance_owner` | yes | `npm run migrate` (`MIGRATION_DATABASE_URL`) | Owns the schema and all tables, runs migrations. |
+| `attendance_app` | yes | `npm start`, `create-admin`, `recover-admin` (`DATABASE_URL`) | Only the table rights in `src/db/rights.ts`: no `DELETE` on protected tables, no `TRUNCATE`, no schema changes. |
+| `attendance_retention` | yes | the retention command (`RETENTION_DATABASE_URL`) | No table rights. |
+| `attendance_purger` | no | nobody directly | Owns the database functions that delete. Triggers allow `DELETE` on the protected tables only to this role. |
+
+Before creating the roles, check that the server doesn't log the statements, because `CREATE ROLE … PASSWORD` would end up in the log. As a database administrator, run `SHOW log_statement;` and `SHOW log_min_duration_statement;`. `log_statement` must be `none` (`ddl`, `mod` and `all` log `CREATE ROLE`), and `log_min_duration_statement` must be `-1`. Change them first if needed.
+
+Then create the roles once with a database administrator's connection URL:
+
+```sh
+npm run db:roles -- <admin connection URL>
+```
+
+The command creates the missing roles, prints the password of each new login role once, and reports roles that already exist without changing them. It also makes `attendance_owner` the owner of the database's `public` schema and removes the right of all users to create objects in it. It never prints the URL. Store the three passwords in the server's secret store and set `MIGRATION_DATABASE_URL`, `DATABASE_URL` and `RETENTION_DATABASE_URL` (see `.env.example`).
+
+`npm run migrate` stops before changing anything when a role is missing or when it doesn't run as `attendance_owner`. In production (`NODE_ENV=production`), the app refuses to start when its database user owns a table or may delete from a protected table.
+
+### Installations from before the database roles
+
+In an older installation, the tables belong to the single database user used until now. After `npm run db:roles`, a database administrator hands them to the owner once:
+
+```sql
+REASSIGN OWNED BY <old user> TO attendance_owner;
+```
+
+Run it in the application's database. Then set the three URLs and run `npm run migrate`, which gives the rights to the other roles. Take a backup before.
 
 ## First administrator
 

@@ -10,5 +10,15 @@
   "usage_recover": "Verwendung: npm run recover-admin -- <Benutzername>",
   "not_an_administrator": "Es gibt kein Administratorkonto mit diesem Benutzernamen.",
   "administrator_deactivated": "Dieses Administratorkonto ist deaktiviert. Ein anderes Administratorkonto muss es zuerst reaktivieren. Es wurde nichts geändert.",
-  "recovered": "Neues temporäres Passwort (nur einmal angezeigt, 24 Stunden gültig): {password}"
+  "recovered": "Neues temporäres Passwort (nur einmal angezeigt, 24 Stunden gültig): {password}",
+  "migrate": {
+    "missing_roles": "Datenbankrollen fehlen: {roles}. Zuerst `npm run db:roles` ausführen.",
+    "wrong_user": "Migrationen müssen als Datenbankrolle {role} laufen. MIGRATION_DATABASE_URL prüfen; die Rollen legt `npm run db:roles` an."
+  },
+  "db_roles": {
+    "usage": "Verwendung: npm run db:roles -- <Verbindungs-URL eines Datenbank-Administrators>",
+    "created": "Rolle {role} angelegt. Passwort (nur einmal angezeigt): {password}",
+    "created_nologin": "Rolle {role} angelegt (ohne Anmeldung).",
+    "exists": "Rolle {role} existiert bereits und wurde nicht geändert."
+  }
 }

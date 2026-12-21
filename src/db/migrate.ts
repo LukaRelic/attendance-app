@@ -2,10 +2,50 @@ import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { Pool } from 'pg';
 import { withTransaction } from './pool.ts';
+import { DATABASE_ROLES } from './rights.ts';
+import type { DatabaseRoleNames } from './rights.ts';
 
 const migrationsDirectory = fileURLToPath(new URL('../../migrations/', import.meta.url));
 
-export async function migrate(pool: Pool): Promise<string[]> {
+export class MissingRolesError extends Error {
+  readonly missing: string[];
+  constructor(missing: string[]) {
+    super(`Missing database roles: ${missing.join(', ')}`);
+    this.name = 'MissingRolesError';
+    this.missing = missing;
+  }
+}
+
+export class WrongMigrationUserError extends Error {
+  readonly expected: string;
+  constructor(expected: string) {
+    super(`Migrations must run as ${expected}`);
+    this.name = 'WrongMigrationUserError';
+    this.expected = expected;
+  }
+}
+
+/** Stops before anything is created when a role is missing or the user isn't the owner. */
+async function checkRoles(pool: Pool, roles: DatabaseRoleNames): Promise<void> {
+  const wanted = [roles.owner, roles.app, roles.retention, roles.purger];
+  const result = await pool.query<{ rolname: string }>(
+    'SELECT rolname FROM pg_roles WHERE rolname = ANY($1::text[])',
+    [wanted]
+  );
+  const present = new Set(result.rows.map((row) => row.rolname));
+  const missing = wanted.filter((name) => !present.has(name));
+  if (missing.length > 0) throw new MissingRolesError(missing);
+
+  const user = await pool.query<{ name: string }>('SELECT current_user AS name');
+  if (user.rows[0]?.name !== roles.owner) throw new WrongMigrationUserError(roles.owner);
+}
+
+/** `options.roles` exists for tests only. */
+export async function migrate(
+  pool: Pool,
+  options: { roles?: DatabaseRoleNames } = {}
+): Promise<string[]> {
+  await checkRoles(pool, options.roles ?? DATABASE_ROLES);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       version text PRIMARY KEY,

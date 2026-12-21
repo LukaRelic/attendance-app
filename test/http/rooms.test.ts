@@ -201,7 +201,7 @@ void test('administrator room and resident setup', async (t) => {
     const before = await tableCounts(testApp);
     const accountAuditsBefore = (await auditRows(testApp, 'account.created')).length;
     const residentAuditsBefore = (await auditRows(testApp, 'resident.created')).length;
-    await pool.query(`
+    await testApp.superPool.query(`
       CREATE FUNCTION reject_resident_audit_for_test() RETURNS trigger
       LANGUAGE plpgsql AS $$
       BEGIN
@@ -229,8 +229,8 @@ void test('administrator room and resident setup', async (t) => {
       assert.equal((await auditRows(testApp, 'account.created')).length, accountAuditsBefore);
       assert.equal((await auditRows(testApp, 'resident.created')).length, residentAuditsBefore);
     } finally {
-      await pool.query('DROP TRIGGER reject_resident_audit_for_test ON audit_log');
-      await pool.query('DROP FUNCTION reject_resident_audit_for_test()');
+      await testApp.superPool.query('DROP TRIGGER reject_resident_audit_for_test ON audit_log');
+      await testApp.superPool.query('DROP FUNCTION reject_resident_audit_for_test()');
     }
   });
 

@@ -3,8 +3,11 @@ import test from 'node:test';
 import type { Pool } from 'pg';
 import { findActiveResidentById } from '../../src/residents/repository.ts';
 import { createRoom } from '../../src/rooms/repository.ts';
-import { createTestDatabase } from '../helpers/db.ts';
+import { DATABASE_ROLES } from '../../src/db/rights.ts';
+import { createTestDatabase, withRole } from '../helpers/db.ts';
 import { createTestResident } from '../helpers/facility.ts';
+
+const permissionDenied = { code: '42501' };
 
 interface AbsenceRow {
   id: string;
@@ -85,18 +88,24 @@ void test('attendance corrections validate their fields and are append-only', as
   await insert('absent', 'present', 'returned_later');
   const before = await pool.query('SELECT * FROM attendance_corrections ORDER BY id');
   assert.equal(before.rowCount, 1);
-  await assert.rejects(
-    pool.query("UPDATE attendance_corrections SET reason = 'other'"),
-    /attendance_corrections is append-only/
-  );
-  await assert.rejects(
-    pool.query('DELETE FROM attendance_corrections'),
-    /attendance_corrections is append-only/
-  );
-  await assert.rejects(
-    pool.query('TRUNCATE attendance_corrections'),
-    /attendance_corrections is append-only/
-  );
+  // The owner has every table right, so the trigger is what refuses.
+  await withRole(database.superPool, DATABASE_ROLES.owner, async (owner) => {
+    await assert.rejects(
+      owner.query("UPDATE attendance_corrections SET reason = 'other'"),
+      /attendance_corrections is append-only/
+    );
+    await assert.rejects(
+      owner.query('DELETE FROM attendance_corrections'),
+      /attendance_corrections is append-only/
+    );
+    await assert.rejects(
+      owner.query('TRUNCATE attendance_corrections'),
+      /attendance_corrections is append-only/
+    );
+  });
+  await assert.rejects(pool.query("UPDATE attendance_corrections SET reason = 'other'"), permissionDenied);
+  await assert.rejects(pool.query('DELETE FROM attendance_corrections'), permissionDenied);
+  await assert.rejects(pool.query('TRUNCATE attendance_corrections'), permissionDenied);
   const after = await pool.query('SELECT * FROM attendance_corrections ORDER BY id');
   assert.deepEqual(after.rows, before.rows);
 });
@@ -131,9 +140,15 @@ void test('excused absences validate date ranges, allow one cancellation, and ar
   await assert.rejects(
     pool.query('UPDATE excused_absences SET cancelled_at = $1 WHERE id = $2', [cancelledAt, absenceId])
   );
+  await withRole(database.superPool, DATABASE_ROLES.owner, async (owner) => {
+    await assert.rejects(
+      owner.query("UPDATE excused_absences SET first_date = '2027-01-16' WHERE id = $1", [absenceId]),
+      /excused_absences can only be cancelled or ended early, once/
+    );
+  });
   await assert.rejects(
     pool.query("UPDATE excused_absences SET first_date = '2027-01-16' WHERE id = $1", [absenceId]),
-    /excused_absences can only be cancelled or ended early, once/
+    permissionDenied
   );
   const unchanged = await pool.query<AbsenceRow>('SELECT * FROM excused_absences ORDER BY id');
   assert.deepEqual(unchanged.rows, before.rows);
@@ -160,14 +175,21 @@ void test('excused absences validate date ranges, allow one cancellation, and ar
     pool.query('UPDATE excused_absences SET last_date = $1 WHERE id = $2', ['2027-01-18', absenceId]),
     /excused_absences can only be cancelled or ended early, once/
   );
+  await withRole(database.superPool, DATABASE_ROLES.owner, async (owner) => {
+    await assert.rejects(
+      owner.query('DELETE FROM excused_absences WHERE id = $1', [absenceId]),
+      /excused_absences can not be deleted/
+    );
+    await assert.rejects(
+      owner.query('TRUNCATE excused_absences'),
+      /excused_absences can not be deleted/
+    );
+  });
   await assert.rejects(
     pool.query('DELETE FROM excused_absences WHERE id = $1', [absenceId]),
-    /excused_absences can not be deleted/
+    permissionDenied
   );
-  await assert.rejects(
-    pool.query('TRUNCATE excused_absences'),
-    /excused_absences can not be deleted/
-  );
+  await assert.rejects(pool.query('TRUNCATE excused_absences'), permissionDenied);
   const after = await pool.query<AbsenceRow>('SELECT * FROM excused_absences ORDER BY id');
   assert.deepEqual(after.rows, cancelled.rows);
 });
@@ -192,7 +214,16 @@ void test('a range can be ended early once and never extended', async (context) 
   await assert.rejects(pool.query("UPDATE excused_absences SET last_date = '2027-01-16'"), guard);
   await assert.rejects(end('2027-01-20'), guard);
   await assert.rejects(end('2027-01-25'), guard);
-  await assert.rejects(end('2027-01-16', ", first_date = '2027-01-14'"), guard);
+  await withRole(database.superPool, DATABASE_ROLES.owner, async (owner) => {
+    await assert.rejects(
+      owner.query(
+        `UPDATE excused_absences SET last_date = $1, ended_by = $2, ended_at = now(), first_date = '2027-01-14'`,
+        ['2027-01-16', educatorId]
+      ),
+      guard
+    );
+  });
+  await assert.rejects(end('2027-01-16', ", first_date = '2027-01-14'"), permissionDenied);
   await assert.rejects(end('2027-01-14'));
   await end('2027-01-17');
   await assert.rejects(end('2027-01-16'), guard);

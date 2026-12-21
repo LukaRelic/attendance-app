@@ -13,7 +13,10 @@ export const TEST_ORIGIN = 'http://localhost:3000';
 
 export interface TestApp {
   app: FastifyInstance;
+  /** attendance_app, like the running application. */
   pool: Pool;
+  /** Superuser on the test schema, only for setting up what no role may do. */
+  superPool: Pool;
   config: Config;
   /** Captured application log lines. */
   logs: () => string[];
@@ -54,6 +57,7 @@ export async function buildTestApp(options: BuildTestAppOptions = {}): Promise<T
     return {
       app,
       pool: database.pool,
+      superPool: database.superPool,
       config,
       logs: () => Buffer.concat(chunks).toString('utf8').split('\n').filter(Boolean),
       close: async () => {

@@ -9,7 +9,7 @@ interface Command {
   run: (pool: Pool, username: string) => Promise<{ ok: boolean; message: string }>;
 }
 
-function postgresErrorCode(error: unknown): string | undefined {
+export function postgresErrorCode(error: unknown): string | undefined {
   const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
   return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? code : undefined;
 }

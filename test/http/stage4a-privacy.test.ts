@@ -191,17 +191,17 @@ void test('stage 4a keeps names, passwords and tokens out of logs, error pages a
   errorPages.push({ label: 'administrator on history', response: adminHistory });
 
   // A forced server error while recording a range, with names in the database error.
-  await pool.query(`
+  await testApp.superPool.query(`
     CREATE FUNCTION force_absence_failure() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
       RAISE EXCEPTION 'erzwungen für %', (SELECT first_name || ' ' || family_name || ' in ' || rooms.name
         FROM residents JOIN rooms ON rooms.id = residents.room_id WHERE residents.id = NEW.resident_id);
     END $$`);
-  await pool.query(`CREATE TRIGGER force_absence_failure BEFORE INSERT ON excused_absences
+  await testApp.superPool.query(`CREATE TRIGGER force_absence_failure BEFORE INSERT ON excused_absences
     FOR EACH ROW EXECUTE FUNCTION force_absence_failure()`);
   const failure = await record(educatorSession, '2027-02-01', '2027-02-02');
-  await pool.query('DROP TRIGGER force_absence_failure ON excused_absences');
-  await pool.query('DROP FUNCTION force_absence_failure()');
+  await testApp.superPool.query('DROP TRIGGER force_absence_failure ON excused_absences');
+  await testApp.superPool.query('DROP FUNCTION force_absence_failure()');
   assert.equal(failure.statusCode, 500);
   assert.match(failure.body, /Ein unerwarteter Fehler ist aufgetreten/);
   errorPages.push({ label: 'server error', response: failure });
