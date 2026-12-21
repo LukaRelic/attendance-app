@@ -95,7 +95,7 @@ A report refused by the rate limit SHALL write a `presence.rate_limited` entry w
 - **THEN** every one gets 429 and there is one `presence.rate_limited` entry
 
 ### Requirement: Administration and absence actions recorded
-The server SHALL write an audit entry, in the same transaction as the action, for deactivating and reactivating an account, changing a role, changing a room, correcting a resident's names, and recording and cancelling an excused absence. A refused or unchanged action SHALL write no entry for that action.
+The server SHALL write an audit entry, in the same transaction as the action, for deactivating and reactivating an account, changing a role, changing a room, correcting a resident's names, and recording, cancelling and ending an excused absence. A refused or unchanged action SHALL write no entry for that action.
 
 #### Scenario: Deactivation recorded
 - **WHEN** an administrator deactivates or reactivates an account

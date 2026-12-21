@@ -63,10 +63,14 @@ void test('absences page', async (t) => {
     }
   });
 
-  await t.test('only upcoming ranges have a cancel button', async () => {
+  await t.test('a running range has an end button and the others a cancel button', async () => {
     const resident = await createTestResident(pool, { roomId: room.id });
     const url = `/absences/residents/${resident.id}`;
-    assert.equal((await post(educatorSession, url, { firstDate: OPEN_DATE, lastDate: '2027-01-16' })).statusCode, 303);
+    await pool.query(
+      `INSERT INTO excused_absences (resident_id, first_date, last_date, created_by, created_at)
+       VALUES ($1, '2027-01-12', '2027-01-16', $2, $3)`,
+      [resident.id, educator.id, clock.now]
+    );
     assert.equal((await post(educatorSession, url, { firstDate: '2027-01-18', lastDate: '2027-01-19' })).statusCode, 303);
     const ids = await pool.query<{ id: string }>(
       'SELECT id FROM excused_absences WHERE resident_id = $1 ORDER BY first_date',
@@ -75,10 +79,11 @@ void test('absences page', async (t) => {
     const [current, upcoming] = ids.rows.map((row) => row.id);
 
     const page = await get(app, url, educatorSession.cookies);
-    assert.match(page.body, /Do\., 14\.01\.2027 bis Sa\., 16\.01\.2027/);
-    assert.doesNotMatch(page.body, new RegExp(`/absences/${current}/cancel`));
-    assert.match(page.body, new RegExp(`action="/absences/${upcoming}/cancel"`));
-    assert.equal([...page.body.matchAll(/class="cancel-form"/g)].length, 1);
+    assert.match(page.body, /Di\., 12\.01\.2027 bis Sa\., 16\.01\.2027/);
+    const form = (id: string) => page.body.split(`action="/absences/${id}/cancel"`)[1]!.split('</form>')[0]!;
+    assert.match(form(current!), /Ab heutiger Kontrolle beenden/);
+    assert.match(form(upcoming!), /Stornieren/);
+    assert.equal([...page.body.matchAll(/class="cancel-form"/g)].length, 2);
   });
 
   await t.test('invalid and overlapping ranges get 400 with a German message and save nothing', async () => {
@@ -126,20 +131,37 @@ void test('absences page', async (t) => {
     assert.ok(!testApp.logs().some((line) => line.includes(reason)));
   });
 
-  await t.test('cancelling: upcoming is cancelled, a started range gets 409', async () => {
+  await t.test('cancelling: upcoming is cancelled, a running range ends, a past range gets 409', async () => {
     const resident = await createTestResident(pool, { roomId: room.id });
     const url = `/absences/residents/${resident.id}`;
-    assert.equal((await post(educatorSession, url, { firstDate: OPEN_DATE, lastDate: '2027-01-15' })).statusCode, 303);
+    await pool.query(
+      `INSERT INTO excused_absences (resident_id, first_date, last_date, created_by, created_at)
+       VALUES ($1, '2027-01-05', '2027-01-06', $2, $3), ($1, '2027-01-12', '2027-01-15', $2, $3)`,
+      [resident.id, educator.id, clock.now]
+    );
     assert.equal((await post(educatorSession, url, { firstDate: '2027-01-17', lastDate: '2027-01-18' })).statusCode, 303);
     const ids = await pool.query<{ id: string }>(
       'SELECT id FROM excused_absences WHERE resident_id = $1 ORDER BY first_date',
       [resident.id]
     );
-    const [started, upcoming] = ids.rows.map((row) => row.id);
+    const [past, running, upcoming] = ids.rows.map((row) => row.id);
 
-    const refused = await post(educatorSession, `/absences/${started}/cancel`);
+    const refused = await post(educatorSession, `/absences/${past}/cancel`);
     assert.equal(refused.statusCode, 409);
-    assert.match(refused.body, /bereits begonnen/);
+    assert.match(refused.body, /bereits vorbei/);
+
+    // The resident came back early: tonight they count as unexplained if missing.
+    await postForm(app, `/check/${OPEN_DATE}/residents/${resident.id}/mark`, educatorSession.cookies, {
+      _csrf: educatorSession.csrfToken, state: 'absent', version: '0'
+    });
+    const roomUrl = `/check/${OPEN_DATE}/rooms/${room.id}`;
+    assert.match((await get(app, roomUrl, educatorSession.cookies)).body, /entschuldigt bis Fr\., 15\.01\.2027/);
+    const ended = await post(educatorSession, `/absences/${running}/cancel`);
+    assert.equal(ended.statusCode, 303);
+    assert.equal(ended.headers.location, url);
+    assert.doesNotMatch((await get(app, roomUrl, educatorSession.cookies)).body, /entschuldigt bis Fr\., 15\.01\.2027/);
+    // The past days stay excused in the history.
+    assert.match((await get(app, '/history/2027-01-13', educatorSession.cookies)).body, /entschuldigt bis Mi\., 13\.01\.2027/);
 
     const cancelled = await post(adminSession, `/absences/${upcoming}/cancel`);
     assert.equal(cancelled.statusCode, 303);
@@ -151,7 +173,7 @@ void test('absences page', async (t) => {
       'SELECT id, cancelled_by FROM excused_absences WHERE resident_id = $1 ORDER BY first_date',
       [resident.id]
     );
-    assert.deepEqual(rows.rows.map((row) => row.cancelled_by), [null, admin.id]);
+    assert.deepEqual(rows.rows.map((row) => row.cancelled_by), [null, null, admin.id]);
     const page = await get(app, url, educatorSession.cookies);
     assert.doesNotMatch(page.body, /So\., 17\.01\.2027/);
   });

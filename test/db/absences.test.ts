@@ -209,20 +209,52 @@ void test('excused absences repository', async (t) => {
     assert.equal(replacement.kind, 'recorded');
   });
 
-  await t.test('cancelling a started range returns started and changes nothing', async () => {
+  await t.test('ending a running range keeps its past days, and a range that is over stays as it is', async () => {
     const resident = await createTestResident(pool, { roomId: room.id });
     const recorded = await recordAbsence(pool, {
-      residentId: resident.id, firstDate: OPEN_DATE, lastDate: '2027-01-17', actorId: educator, now
+      residentId: resident.id, firstDate: OPEN_DATE, lastDate: '2027-01-20', actorId: educator, now
     });
     assert.equal(recorded.kind, 'recorded');
     if (recorded.kind !== 'recorded') return;
-    const before = (await auditEntries(pool, 'absence.cancelled')).length;
+    const cancelledBefore = (await auditEntries(pool, 'absence.cancelled')).length;
+    const end = () => cancelAbsence(pool, {
+      absenceId: recorded.id, actorId: otherEducator, openDate: '2027-01-16', now: later
+    });
+    // Two at the same moment: one ends it, the other finds it over.
+    const results = await Promise.all([end(), end()]);
+    assert.deepEqual(results.map((result) => result.kind).sort(), ['ended', 'over']);
+
+    const [row] = await storedRanges(pool, resident.id);
+    assert.equal(row!.first_date, OPEN_DATE);
+    assert.equal(row!.last_date, '2027-01-15');
+    assert.equal(row!.cancelled_at, null);
+    const ended = await pool.query('SELECT ended_by, ended_at FROM excused_absences WHERE id = $1', [recorded.id]);
+    assert.deepEqual(ended.rows, [{ ended_by: otherEducator, ended_at: later }]);
+    const entries = await auditEntries(pool, 'absence.ended');
+    assert.deepEqual(entries, [{
+      actor_user_id: otherEducator,
+      target_user_id: resident.userId,
+      details: { residentId: resident.id, absenceId: recorded.id, lastDate: '2027-01-15' }
+    }]);
+    assert.equal((await auditEntries(pool, 'absence.cancelled')).length, cancelledBefore);
+    assert.deepEqual(await listCurrentAndUpcoming(pool, resident.id, '2027-01-16'), []);
+
+    // The freed days can be recorded again.
+    assert.equal((await recordAbsence(pool, {
+      residentId: resident.id, firstDate: '2027-01-16', lastDate: '2027-01-17', actorId: educator, now: later
+    })).kind, 'recorded');
+  });
+
+  await t.test('a range starting with the open check is cancelled as a whole', async () => {
+    const resident = await createTestResident(pool, { roomId: room.id });
+    const recorded = await recordAbsence(pool, {
+      residentId: resident.id, firstDate: OPEN_DATE, lastDate: '2027-02-13', actorId: educator, now
+    });
+    assert.equal(recorded.kind, 'recorded');
+    if (recorded.kind !== 'recorded') return;
     assert.deepEqual(await cancelAbsence(pool, {
       absenceId: recorded.id, actorId: educator, openDate: OPEN_DATE, now: later
-    }), { kind: 'started', residentId: resident.id });
-    const [row] = await storedRanges(pool, resident.id);
-    assert.equal(row!.cancelled_at, null);
-    assert.equal((await auditEntries(pool, 'absence.cancelled')).length, before);
+    }), { kind: 'cancelled', residentId: resident.id });
   });
 
   await t.test('cancelling an unknown range or one of a deactivated resident is not_found', async () => {

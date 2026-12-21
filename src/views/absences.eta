@@ -12,12 +12,10 @@
 <% for (const range of it.ranges) { %>
     <li class="absence" id="absence-<%= range.id %>">
       <%= range.label %>
-<% if (range.cancelUrl) { %>
       <form class="cancel-form" method="post" action="<%= range.cancelUrl %>">
         <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
-        <button type="submit"><%= it.t('absences.page.cancel_submit') %></button>
+        <button type="submit"><%= range.cancelLabel %></button>
       </form>
-<% } %>
     </li>
 <% } %>
   </ul>

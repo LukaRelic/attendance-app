@@ -44,20 +44,35 @@ The first date SHALL NOT be before the open check's date. The last date SHALL NO
 - **WHEN** two educators record overlapping ranges for the same resident at the same moment
 - **THEN** exactly one range is saved and the other request gets 400
 
-### Requirement: Cancelling before the range starts
-Educators and administrators SHALL be able to cancel a range whose first date is after the open check's date. A range that has started SHALL NOT be cancelled; the server SHALL answer 409 and change nothing. A cancelled range SHALL stay stored with who cancelled it and when, and SHALL no longer count anywhere.
+### Requirement: Cancelling a range with no past day
+Educators and administrators SHALL be able to cancel a range whose first date is the open check's date or later. A cancelled range SHALL stay stored with who cancelled it and when, and SHALL no longer count anywhere.
 
 #### Scenario: Cancel an upcoming range
 - **WHEN** a resident has a range from 15 to 17 January and an educator cancels it during the check for 14 January
 - **THEN** the range is marked as cancelled with that educator and time, and the check for 15 January shows no excused absence
 
-#### Scenario: Started range
-- **WHEN** an educator tries to cancel a range from 14 to 17 January during the check for 14 January
-- **THEN** the server responds with 409 and the range is unchanged
+#### Scenario: Range entered by mistake for tonight
+- **WHEN** an educator cancels a range from 14 January to 13 February during the check for 14 January
+- **THEN** the range is marked as cancelled and the resident is no longer excused that evening
 
 #### Scenario: Cancel twice
 - **WHEN** an educator cancels a range that is already cancelled
 - **THEN** nothing changes and no second audit entry is written
+
+### Requirement: Ending a running range early
+Educators and administrators SHALL be able to end a range that began before the open check's date and isn't over. Its last date SHALL become the day before the open check, with who ended it and when. Its past days SHALL stay excused, and from the open check on the resident SHALL NOT count as excused. A range that is already over SHALL NOT be changed; the server SHALL answer 409.
+
+#### Scenario: Back early
+- **WHEN** a resident has a range from 12 to 15 January and an educator ends it during the check for 14 January
+- **THEN** its last date becomes 13 January, the overview no longer lists the resident as excused on 14 January, and the history still shows 12 and 13 January as excused
+
+#### Scenario: Range already over
+- **WHEN** an educator tries to end a range from 5 to 6 January during the check for 14 January
+- **THEN** the server responds with 409 and the range is unchanged
+
+#### Scenario: Two at the same moment
+- **WHEN** two educators end the same range at the same moment
+- **THEN** it is ended once with one audit entry, and the other request gets 409
 
 ### Requirement: Excused absences never mark
 An excused absence SHALL NOT set, change or replace an educator's mark, and SHALL NOT count towards present, absent or "fully checked" in the check.
@@ -67,11 +82,11 @@ An excused absence SHALL NOT set, change or replace an educator's mark, and SHAL
 - **THEN** the resident is still not yet checked, the room isn't fully checked, and the room page still offers the Present and Absent buttons
 
 ### Requirement: Absences page for one resident
-Each active resident SHALL have an absences page for educators and administrators. It SHALL show the resident's name and room, their current and upcoming ranges that haven't been cancelled with a cancel button for those not yet started, and the form to record a range. It SHALL contain no script. A resident ID that doesn't exist, or a deactivated resident, SHALL answer 404.
+Each active resident SHALL have an absences page for educators and administrators. It SHALL show the resident's name and room, their current and upcoming ranges that haven't been cancelled with a button to end those that began before the open check and to cancel the others, and the form to record a range. It SHALL contain no script. A resident ID that doesn't exist, or a deactivated resident, SHALL answer 404.
 
 #### Scenario: Page lists ranges
 - **WHEN** an educator opens the absences page of a resident with one upcoming and one current range
-- **THEN** both are listed with their first and last dates, and only the upcoming one has a cancel button
+- **THEN** both are listed with their first and last dates, the upcoming one with a cancel button and the current one with an end button
 
 #### Scenario: Deactivated resident
 - **WHEN** an educator opens the absences page of a deactivated resident or posts a range for them
@@ -85,14 +100,14 @@ Every absence route SHALL be refused with 403 for residents, change nothing, and
 - **THEN** the server responds with 403 and saves nothing
 
 ### Requirement: Absences recorded in the audit log
-Recording a range SHALL write `absence.excused`, and cancelling one SHALL write `absence.cancelled`, in the same transaction. Each entry SHALL hold the acting user's account ID as actor, the resident's account ID as target, and the resident ID, the range ID and, for `absence.excused`, the two dates in its details, and no names.
+Recording a range SHALL write `absence.excused`, cancelling one SHALL write `absence.cancelled`, and ending one early SHALL write `absence.ended`, in the same transaction. Each entry SHALL hold the acting user's account ID as actor, the resident's account ID as target, and the resident ID, the range ID and, for `absence.excused`, the two dates, or for `absence.ended` the new last date, in its details, and no names.
 
 #### Scenario: Range recorded
 - **WHEN** an educator records a range from 15 to 17 January
 - **THEN** one `absence.excused` entry holds the educator as actor, the resident's account as target, and the resident ID, range ID, `2027-01-15` and `2027-01-17`, and no name
 
 ### Requirement: Stored ranges can't be changed or deleted
-The database SHALL reject deleting or truncating the ranges, and SHALL reject every update except setting the cancellation once.
+The database SHALL reject deleting or truncating the ranges, and SHALL reject every update except one: setting the cancellation, or shortening the last date together with who ended the range and when.
 
 #### Scenario: Update rejected
 - **WHEN** an SQL UPDATE that changes a range's dates, or a DELETE or TRUNCATE, is run on the ranges table with the application's database connection

@@ -103,6 +103,7 @@ void test('recordAudit persists each administration history action', async (cont
     'resident.renamed',
     'absence.excused',
     'absence.cancelled',
+    'absence.ended',
     'history.viewed'
   ];
   for (const action of actions) {

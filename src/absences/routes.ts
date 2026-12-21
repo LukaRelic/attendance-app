@@ -102,7 +102,10 @@ export function registerAbsenceRoutes(app: FastifyInstance, options: AbsenceRout
           first: formatDate(range.firstDate),
           last: formatDate(range.lastDate)
         }),
-        cancelUrl: range.firstDate > openDate ? `/absences/${range.id}/cancel` : null
+        cancelUrl: `/absences/${range.id}/cancel`,
+        cancelLabel: range.firstDate < openDate
+          ? t('absences.page.end_submit')
+          : t('absences.page.cancel_submit')
       })),
       actionUrl: absencesUrl(resident.id),
       openDate,
@@ -192,12 +195,13 @@ export function registerAbsenceRoutes(app: FastifyInstance, options: AbsenceRout
       switch (result.kind) {
         case 'not_found':
           return notFound(reply);
-        case 'started':
+        case 'over':
           return render(reply.code(409), 'error', {
-            title: t('absences.errors.started_title'),
-            message: t('absences.errors.started')
+            title: t('absences.errors.over_title'),
+            message: t('absences.errors.over')
           });
         case 'cancelled':
+        case 'ended':
         case 'unchanged':
           return reply.redirect(absencesUrl(result.residentId), 303);
       }

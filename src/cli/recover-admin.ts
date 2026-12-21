@@ -10,10 +10,16 @@ import { runAccountCommand } from './account-command.ts';
 export async function recoverAdministrator(
   pool: Pool,
   username: string
-): Promise<{ ok: true; temporaryPassword: string } | { ok: false }> {
+): Promise<{ ok: true; temporaryPassword: string } | { ok: false; reason: 'not_an_administrator' | 'deactivated' }> {
   return withTransaction(pool, async (client) => {
     const account = await findAccountByUsername(client, username);
-    if (account?.role !== 'administrator') return { ok: false };
+    if (account?.role !== 'administrator') return { ok: false, reason: 'not_an_administrator' };
+    // Locked, so that a deactivation committed in the meantime is seen.
+    const current = await client.query<{ deactivated_at: Date | null }>(
+      'SELECT deactivated_at FROM users WHERE id = $1 FOR UPDATE',
+      [account.id]
+    );
+    if (current.rows[0]?.deactivated_at !== null) return { ok: false, reason: 'deactivated' };
     const temporaryPassword = await issueTemporaryPassword(client, account.id);
     await clearUsernameFailures(client, account.username);
     await recordAudit(client, {
@@ -31,9 +37,11 @@ if (import.meta.main) {
     usage: t('cli.usage_recover'),
     run: async (pool, username) => {
       const result = await recoverAdministrator(pool, username);
-      return result.ok
-        ? { ok: true, message: t('cli.recovered', { password: result.temporaryPassword }) }
-        : { ok: false, message: t('cli.not_an_administrator') };
+      if (result.ok) return { ok: true, message: t('cli.recovered', { password: result.temporaryPassword }) };
+      return {
+        ok: false,
+        message: result.reason === 'deactivated' ? t('cli.administrator_deactivated') : t('cli.not_an_administrator')
+      };
     }
   });
 }
