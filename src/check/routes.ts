@@ -4,7 +4,7 @@ import { render } from '../http/render.ts';
 import { UUID_PATTERN } from '../http/ids.ts';
 import { t } from '../i18n/index.ts';
 import { reportStateLabel } from '../presence/labels.ts';
-import { findResidentById } from '../residents/repository.ts';
+import { findActiveResidentById } from '../residents/repository.ts';
 import { findRoomById } from '../rooms/repository.ts';
 import {
   CHECK_DATE_PATTERN,
@@ -321,7 +321,7 @@ export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOpt
       if (!date || !UUID_PATTERN.test(residentId)) return notFound(reply);
 
       if (!isCheckOpen(date, instant)) {
-        const resident = await findResidentById(pool, residentId);
+        const resident = await findActiveResidentById(pool, residentId);
         if (!resident) return notFound(reply);
         return renderRoomPage(reply, 409, {
           date,

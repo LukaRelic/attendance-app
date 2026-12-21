@@ -78,6 +78,10 @@ void test('30 educators check 200 residents in 100 rooms', async (t) => {
   assert.equal(residents.length, 200);
   assert.equal(educators.length, 30);
   await pool.query(
+    'UPDATE users SET deactivated_at = $1 WHERE id = ANY($2::uuid[])',
+    [new Date('2027-01-14T19:04:00Z'), residents.slice(100, 110).map(({ userId }) => userId)]
+  );
+  await pool.query(
     `INSERT INTO presence_reports (resident_id, state, reported_at)
      SELECT resident_id, 'left', $2
      FROM unnest($1::uuid[]) AS reported_residents(resident_id)`,
@@ -86,10 +90,11 @@ void test('30 educators check 200 residents in 100 rooms', async (t) => {
   const sessions = await Promise.all(educators.map((educator) => login(app, educator.username, educator.password)));
 
   // seedFacility puts resident i into room i % 100, so the first half holds one
-  // resident of every room and the second half the other one.
+  // resident of every room and the second half the other one. Ten in the second
+  // half are deactivated and must not take part in the check.
   const entries = residents.map((resident, index) => ({ resident, index }));
   const firstHalf = entries.slice(0, 100);
-  const secondHalf = entries.slice(100);
+  const secondHalf = entries.slice(110);
   const roomName = (roomId: string) => rooms.find((room) => room.id === roomId)!.name;
 
   await t.test('marking half shows the other half as not yet checked', async () => {
@@ -100,15 +105,17 @@ void test('30 educators check 200 residents in 100 rooms', async (t) => {
     assert.deepEqual(page.counts, {
       Anwesend: 100 - absent,
       Abwesend: absent,
-      'Noch nicht kontrolliert': 100,
-      'Bewohner insgesamt': 200
+      'Noch nicht kontrolliert': 90,
+      'Bewohner insgesamt': 190
     });
     assert.equal(page.rooms.length, 100);
     assert.deepEqual(page.rooms.map((room) => room.name), rooms.map((room) => room.name));
-    for (const room of page.rooms) assert.equal(room.status, 'offen (1)', room.name);
+    for (const [index, room] of page.rooms.entries()) {
+      assert.equal(room.status, index < 10 ? 'vollständig' : 'offen (1)', room.name);
+    }
 
-    // One entry per resident of the second half, each in its own room.
-    assert.equal(page.unchecked.length, 100);
+    // One active unchecked resident in each of the 90 rooms with no deactivated resident.
+    assert.equal(page.unchecked.length, 90);
     assert.deepEqual(
       page.unchecked.map((item) => item.slice(item.lastIndexOf('— Zimmer ') + '— Zimmer '.length)).sort(),
       secondHalf.map(({ resident }) => roomName(resident.roomId)).sort()
@@ -129,17 +136,18 @@ void test('30 educators check 200 residents in 100 rooms', async (t) => {
       'SELECT count(*), max(version) FROM attendance_marks WHERE check_date = $1',
       [DATE]
     );
-    assert.equal(Number(marks.rows[0]?.count), 200);
+    assert.equal(Number(marks.rows[0]?.count), 190);
     assert.equal(marks.rows[0]?.max, 1);
 
     const page = await overview(app, sessions[29]!);
-    const absent = entries.filter(({ index }) => stateFor(index) === 'absent').length;
-    assert.ok(absent > 0 && absent < 200);
+    const activeEntries = [...firstHalf, ...secondHalf];
+    const absent = activeEntries.filter(({ index }) => stateFor(index) === 'absent').length;
+    assert.ok(absent > 0 && absent < 190);
     assert.deepEqual(page.counts, {
-      Anwesend: 200 - absent,
+      Anwesend: 190 - absent,
       Abwesend: absent,
       'Noch nicht kontrolliert': 0,
-      'Bewohner insgesamt': 200
+      'Bewohner insgesamt': 190
     });
     assert.equal(page.rooms.length, 100);
     for (const room of page.rooms) assert.equal(room.status, 'vollständig', room.name);
