@@ -6,7 +6,8 @@
     "empty": "Es sind noch keine Zimmer angelegt.",
     "room_heading": "Zimmer {position}: {name}",
     "no_residents": "Diesem Zimmer sind keine Bewohner zugeordnet.",
-    "resident": "{familyName}, {firstName} ({username})"
+    "resident": "{familyName}, {firstName} ({username})",
+    "absences_link": "Abwesenheiten"
   },
   "new": {
     "heading": "Zimmer anlegen",

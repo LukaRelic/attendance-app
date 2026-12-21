@@ -1,0 +1,29 @@
+{
+  "page": {
+    "title": "Abwesenheiten: {familyName}, {firstName}",
+    "heading": "Abwesenheiten von {familyName}, {firstName}",
+    "room": "Zimmer {room}",
+    "back_check": "Zurück zur Kontrolle",
+    "back_rooms": "Zurück zu Zimmer und Bewohner",
+    "list_heading": "Aktuelle und geplante Abwesenheiten",
+    "empty": "Es sind keine aktuellen oder geplanten Abwesenheiten eingetragen.",
+    "range": "{first} bis {last}",
+    "cancel_submit": "Stornieren",
+    "new_heading": "Entschuldigte Abwesenheit eintragen",
+    "first_date": "Erster Tag",
+    "last_date": "Letzter Tag",
+    "submit": "Abwesenheit eintragen",
+    "hint": "Es werden nur die Tage gespeichert, kein Grund. Höchstens 31 Tage."
+  },
+  "errors": {
+    "invalid_date": "Bitte geben Sie zwei gültige Daten ein. Es wurde nichts gespeichert.",
+    "in_past": "Der erste Tag darf nicht vor der heutigen Kontrolle liegen. Es wurde nichts gespeichert.",
+    "reversed": "Der letzte Tag darf nicht vor dem ersten Tag liegen. Es wurde nichts gespeichert.",
+    "too_long": "Eine Abwesenheit darf höchstens 31 Tage umfassen. Es wurde nichts gespeichert.",
+    "overlap": "Für diese Tage ist bereits eine Abwesenheit eingetragen. Es wurde nichts gespeichert.",
+    "started_title": "Abwesenheit hat begonnen",
+    "started": "Diese Abwesenheit hat bereits begonnen und kann nicht mehr storniert werden.",
+    "not_found_title": "Nicht gefunden",
+    "not_found": "Diese Seite gibt es nicht."
+  }
+}

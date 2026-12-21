@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import type { Writable } from 'node:stream';
 import type { Pool } from 'pg';
 import type { Config } from '../config.ts';
+import { registerAbsenceRoutes } from '../absences/routes.ts';
 import { registerAccountRoutes, registerHomeRoute } from '../accounts/routes.ts';
 import { registerAuthRoutes } from '../auth/routes.ts';
 import { registerCheckRoutes } from '../check/routes.ts';
@@ -61,6 +62,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     registerRoomRoutes(app, { pool: options.pool });
     registerCheckRoutes(app, { pool: options.pool, now });
     registerPresenceRoutes(app, { pool: options.pool, now });
+    registerAbsenceRoutes(app, { pool: options.pool, now });
   }
 
   options.registerRoutes?.(app);

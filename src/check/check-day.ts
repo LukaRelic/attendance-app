@@ -32,6 +32,17 @@ export function addDays(date: CheckDate, days: number): CheckDate {
   return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`;
 }
 
+/** The date if `value` is YYYY-MM-DD and a real calendar date, otherwise null. */
+export function parseCheckDate(value: string): CheckDate | null {
+  if (!CHECK_DATE_PATTERN.test(value)) return null;
+  const [year = 0, month = 0, day = 0] = value.split('-').map(Number);
+  if (year < 1 || month < 1 || month > 12 || day < 1) return null;
+  // Day 0 of the next month is the last day of this month.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month, 0);
+  return day <= date.getUTCDate() ? value : null;
+}
+
 export function openCheckDate(now: Date): CheckDate {
   const { date, hour } = viennaDateTime(now);
   return hour >= CHECK_CLOSES_AT_HOUR ? date : addDays(date, -1);

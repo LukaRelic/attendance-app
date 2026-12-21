@@ -1,0 +1,45 @@
+<% layout('layout') %>
+<p><a class="back-link" href="<%= it.back.url %>"><%= it.back.label %></a></p>
+<h1><%= it.heading %></h1>
+<p class="absence-room"><%= it.roomLine %></p>
+
+<section aria-labelledby="absences-heading">
+  <h2 id="absences-heading"><%= it.t('absences.page.list_heading') %></h2>
+<% if (it.ranges.length === 0) { %>
+  <p><%= it.t('absences.page.empty') %></p>
+<% } else { %>
+  <ul class="absence-list">
+<% for (const range of it.ranges) { %>
+    <li class="absence" id="absence-<%= range.id %>">
+      <%= range.label %>
+<% if (range.cancelUrl) { %>
+      <form class="cancel-form" method="post" action="<%= range.cancelUrl %>">
+        <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+        <button type="submit"><%= it.t('absences.page.cancel_submit') %></button>
+      </form>
+<% } %>
+    </li>
+<% } %>
+  </ul>
+<% } %>
+</section>
+
+<section aria-labelledby="new-absence-heading">
+  <h2 id="new-absence-heading"><%= it.t('absences.page.new_heading') %></h2>
+<% if (it.error) { %>
+  <p class="error" role="alert"><%= it.error %></p>
+<% } %>
+  <p><%= it.t('absences.page.hint') %></p>
+  <form method="post" action="<%= it.actionUrl %>">
+    <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+    <p>
+      <label for="first-date"><%= it.t('absences.page.first_date') %></label>
+      <input id="first-date" name="firstDate" type="date" min="<%= it.openDate %>" value="<%= it.values.firstDate %>" required>
+    </p>
+    <p>
+      <label for="last-date"><%= it.t('absences.page.last_date') %></label>
+      <input id="last-date" name="lastDate" type="date" min="<%= it.openDate %>" value="<%= it.values.lastDate %>" required>
+    </p>
+    <p><button type="submit"><%= it.t('absences.page.submit') %></button></p>
+  </form>
+</section>
