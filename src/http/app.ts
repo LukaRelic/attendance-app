@@ -56,9 +56,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
   if (options.pool) {
     registerAuthRoutes(app, { config: options.config, pool: options.pool });
-    registerAccountRoutes(app, { pool: options.pool });
-    registerRoomRoutes(app, { pool: options.pool });
     const now = options.now ?? (() => new Date());
+    registerAccountRoutes(app, { pool: options.pool, now });
+    registerRoomRoutes(app, { pool: options.pool });
     registerCheckRoutes(app, { pool: options.pool, now });
     registerPresenceRoutes(app, { pool: options.pool, now });
   }

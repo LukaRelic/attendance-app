@@ -147,7 +147,7 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
       }
 
       const fail = async (
-        reason: 'credentials' | 'temporary_password_invalid',
+        reason: 'credentials' | 'temporary_password_invalid' | 'deactivated',
         targetUserId: string | null
       ) => {
         await recordAudit(pool, { action: 'login.failed', targetUserId, details: { reason } });
@@ -166,11 +166,15 @@ export function registerAuthRoutes(app: FastifyInstance, options: AuthRouteOptio
       const result = await withTransaction(pool, async (client) => {
         // Locks the account, so that a reset can't happen between here and the new
         // session, and fails if one has happened since the password was checked.
-        const unchanged = await client.query(
-          'SELECT 1 FROM users WHERE id = $1 AND password_hash = $2 FOR UPDATE',
+        const unchanged = await client.query<{ deactivated_at: Date | null }>(
+          'SELECT deactivated_at FROM users WHERE id = $1 AND password_hash = $2 FOR UPDATE',
           [account.id, account.passwordHash]
         );
-        if (unchanged.rowCount !== 1) return 'credentials';
+        const locked = unchanged.rows[0];
+        if (!locked) return 'credentials';
+        // Checked after the password, so the response and its timing are those of
+        // a wrong password. The reserved attempt is not forgiven.
+        if (locked.deactivated_at !== null) return 'deactivated';
         if (account.mustChangePassword) {
           // One-time use and expiry, decided atomically with database time.
           const used = await client.query(
