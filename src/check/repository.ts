@@ -153,6 +153,7 @@ export interface RoomResidentMark {
   familyName: string;
   mark: SavedMark | null;
   latestReport: LatestReport | null;
+  excusedUntil: CheckDate | null;
 }
 
 export interface LatestReport {
@@ -170,6 +171,7 @@ export interface CheckOverviewRoom {
     familyName: string;
     state: MarkState | null;
     latestReport: LatestReport | null;
+    excusedUntil: CheckDate | null;
   }[];
 }
 
@@ -185,11 +187,12 @@ export async function listCheckOverview(db: Queryable, checkDate: CheckDate): Pr
     state: MarkState | null;
     report_state: LatestReport['state'] | null;
     reported_at: Date | null;
+    excused_until: CheckDate | null;
   }>(
     `SELECT rooms.id AS room_id, rooms.name AS room_name, rooms.position,
        residents.id AS resident_id, residents.first_name, residents.family_name,
        attendance_marks.state, latest_report.state AS report_state,
-       latest_report.reported_at
+       latest_report.reported_at, excused.last_date AS excused_until
      FROM rooms
      LEFT JOIN (
        residents
@@ -204,6 +207,12 @@ export async function listCheckOverview(db: Queryable, checkDate: CheckDate): Pr
        ORDER BY reported_at DESC, id DESC
        LIMIT 1
      ) latest_report ON TRUE
+     LEFT JOIN LATERAL (
+       SELECT to_char(last_date, 'YYYY-MM-DD') AS last_date FROM excused_absences
+       WHERE resident_id = residents.id AND cancelled_at IS NULL
+         AND first_date <= $1 AND last_date >= $1
+       LIMIT 1
+     ) excused ON TRUE
      ORDER BY rooms.position, residents.family_name, residents.first_name, residents.id`,
     [checkDate]
   );
@@ -222,7 +231,8 @@ export async function listCheckOverview(db: Queryable, checkDate: CheckDate): Pr
         state: row.state,
         latestReport: row.report_state === null || row.reported_at === null
           ? null
-          : { state: row.report_state, reportedAt: row.reported_at }
+          : { state: row.report_state, reportedAt: row.reported_at },
+        excusedUntil: row.excused_until
       });
     }
   }
@@ -242,11 +252,13 @@ export async function listRoomMarks(db: Queryable, checkDate: CheckDate, roomId:
     marked_at: Date | null;
     report_state: LatestReport['state'] | null;
     reported_at: Date | null;
+    excused_until: CheckDate | null;
   }>(
     `SELECT residents.id, residents.first_name, residents.family_name,
        attendance_marks.state, attendance_marks.version, attendance_marks.marked_by,
        users.username AS marked_by_username, attendance_marks.marked_at,
-       latest_report.state AS report_state, latest_report.reported_at
+       latest_report.state AS report_state, latest_report.reported_at,
+       excused.last_date AS excused_until
      FROM residents
      JOIN users AS resident_user
        ON resident_user.id = residents.user_id AND resident_user.deactivated_at IS NULL
@@ -259,6 +271,12 @@ export async function listRoomMarks(db: Queryable, checkDate: CheckDate, roomId:
        ORDER BY reported_at DESC, id DESC
        LIMIT 1
      ) latest_report ON TRUE
+     LEFT JOIN LATERAL (
+       SELECT to_char(last_date, 'YYYY-MM-DD') AS last_date FROM excused_absences
+       WHERE resident_id = residents.id AND cancelled_at IS NULL
+         AND first_date <= $1 AND last_date >= $1
+       LIMIT 1
+     ) excused ON TRUE
      WHERE residents.room_id = $2
      ORDER BY residents.family_name, residents.first_name, residents.id`,
     [checkDate, roomId]
@@ -278,7 +296,8 @@ export async function listRoomMarks(db: Queryable, checkDate: CheckDate, roomId:
       }),
     latestReport: row.report_state === null || row.reported_at === null
       ? null
-      : { state: row.report_state, reportedAt: row.reported_at }
+      : { state: row.report_state, reportedAt: row.reported_at },
+    excusedUntil: row.excused_until
   }));
 }
 

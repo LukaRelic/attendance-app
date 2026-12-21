@@ -14,7 +14,11 @@
     "resident_name": "{familyName}, {firstName}",
     "marked_by": "{username}, {time}",
     "done": "Zimmer {room} ist vollständig.",
-    "done_link": "Zurück zu Zimmer {room}"
+    "done_link": "Zurück zu Zimmer {room}",
+    "absences_link": "Abwesenheit eintragen"
+  },
+  "excused": {
+    "until": "entschuldigt bis {date}"
   },
   "overview": {
     "title": "Anwesenheitskontrolle: Übersicht",
@@ -30,6 +34,7 @@
     "unchecked_heading": "Noch nicht kontrolliert",
     "absent_unreported": "abwesend, ohne Meldung",
     "absent_reported_out": "abwesend, selbst gemeldet außer Haus",
+    "absent_excused": "abwesend, entschuldigt",
     "room_label": "Zimmer"
   },
   "report": {

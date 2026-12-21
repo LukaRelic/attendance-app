@@ -49,6 +49,7 @@
       <% for (const resident of room.residents) { %>
         <li>
           <%= it.t('rooms.list.resident', { familyName: resident.familyName, firstName: resident.firstName, username: resident.username }) %>
+          <a class="absences-link" href="/absences/residents/<%= resident.id %>"><%= it.t('rooms.list.absences_link') %></a>
           <form method="post" action="/residents/<%= resident.id %>/name">
             <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
             <p>

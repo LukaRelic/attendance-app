@@ -108,6 +108,10 @@ function reportLine(report: LatestReport | null, date: CheckDate): string | null
     });
 }
 
+function excusedLine(excusedUntil: CheckDate | null): string | null {
+  return excusedUntil ? t('check.excused.until', { date: formatDate(excusedUntil) }) : null;
+}
+
 export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOptions): void {
   const { pool, now } = options;
 
@@ -185,6 +189,8 @@ export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOpt
           name: t('check.room.resident_name', { familyName: entry.familyName, firstName: entry.firstName }),
           mark: entry.mark ? savedMarkView(entry.mark) : null,
           reportLine: reportLine(entry.latestReport, page.date),
+          excusedLine: excusedLine(entry.excusedUntil),
+          absencesUrl: page.open ? `/absences/residents/${entry.residentId}` : null,
           uncheckedLabel: stateLabels.unchecked(),
           version: entry.mark?.version ?? 0,
           changeTo: other,
@@ -198,6 +204,7 @@ export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOpt
       reasonLabel: t('check.actions.reason_label'),
       reasonPlaceholder: t('check.actions.reason_placeholder'),
       reasons: REASON_CODES.map((code) => ({ value: code, label: reasonLabels[code]() })),
+      absencesLinkLabel: t('check.room.absences_link'),
       residentsLabel: t('check.room.residents'),
       roomsNavLabel: t('check.room.rooms_nav'),
       emptyLabel: t('check.room.empty')
@@ -223,6 +230,7 @@ export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOpt
         ...resident,
         roomName: room.name,
         reportLine: reportLine(resident.latestReport, date),
+        excusedLine: excusedLine(resident.excusedUntil),
         name: t('check.room.resident_name', {
           familyName: resident.familyName,
           firstName: resident.firstName
@@ -259,14 +267,20 @@ export function registerCheckRoutes(app: FastifyInstance, options: CheckRouteOpt
         })),
         uncheckedResidents: residents.filter((resident) => resident.state === null),
         absentUnreportedResidents: residents.filter(
-          (resident) => resident.state === 'absent' && resident.latestReport?.state !== 'left'
+          (resident) => resident.state === 'absent' && resident.excusedUntil === null
+            && resident.latestReport?.state !== 'left'
         ),
         absentReportedOutResidents: residents.filter(
-          (resident) => resident.state === 'absent' && resident.latestReport?.state === 'left'
+          (resident) => resident.state === 'absent' && resident.excusedUntil === null
+            && resident.latestReport?.state === 'left'
+        ),
+        absentExcusedResidents: residents.filter(
+          (resident) => resident.state === 'absent' && resident.excusedUntil !== null
         ),
         uncheckedHeading: t('check.overview.unchecked_heading'),
         absentUnreportedHeading: t('check.overview.absent_unreported'),
         absentReportedOutHeading: t('check.overview.absent_reported_out'),
+        absentExcusedHeading: t('check.overview.absent_excused'),
         roomLabel: t('check.overview.room_label'),
         done: doneRoom
           ? {

@@ -191,7 +191,8 @@ void test('stage 3 route access', async (t) => {
       id: staff.educator.id,
       date: DATE,
       roomId: room.id,
-      residentId: resident.residentId
+      residentId: resident.residentId,
+      absenceId: '1'
     };
     const checked: string[] = [];
     for (const key of registeredRoutes(app)) {

@@ -31,6 +31,12 @@
 <% if (resident.reportLine) { %>
     <p><span class="report"><%= resident.reportLine %></span></p>
 <% } %>
+<% if (resident.excusedLine) { %>
+    <p><span class="excused"><%= resident.excusedLine %></span></p>
+<% } %>
+<% if (resident.absencesUrl) { %>
+    <p><a class="absences-link" href="<%= resident.absencesUrl %>"><%= it.absencesLinkLabel %></a></p>
+<% } %>
 <% if (resident.notice) { %>
     <p class="notice" role="alert"><%= resident.notice %></p>
 <% } %>
