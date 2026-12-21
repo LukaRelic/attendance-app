@@ -33,13 +33,14 @@ if (import.meta.main) {
           dryRun,
           allowPlaceholder: allowPlaceholderSetting === 'true'
         });
+        // Also after a failure: the kinds listed here are already deleted for good.
+        for (const result of outcome.results) {
+          const line = dryRun
+            ? t('cli.retention.dry_run_line', { ...result })
+            : t('cli.retention.line', { ...result });
+          process.stdout.write(`${line}\n`);
+        }
         if (outcome.kind === 'done') {
-          for (const result of outcome.results) {
-            const line = dryRun
-              ? t('cli.retention.dry_run_line', { ...result })
-              : t('cli.retention.line', { ...result });
-            process.stdout.write(`${line}\n`);
-          }
           process.stdout.write(
             `${dryRun ? t('cli.retention.dry_run_summary') : t('cli.retention.summary')}\n`
           );
@@ -48,6 +49,11 @@ if (import.meta.main) {
           process.stderr.write(
             `${t('cli.retention.failed', { kind, reason: reasons[outcome.reason] })}\n`
           );
+          if (!dryRun) {
+            process.stderr.write(
+              `${outcome.results.length > 0 ? t('cli.retention.stopped_partway') : t('cli.retention.stopped_unchanged')}\n`
+            );
+          }
           process.exitCode = 1;
         }
       } catch {

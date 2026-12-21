@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { createPool, withTransaction } from '../db/pool.ts';
 import { DATABASE_ROLES } from '../db/rights.ts';
-import { ensureDatabaseRoles } from '../db/roles.ts';
+import { ensureDatabaseRoles, handOverPublicSchema } from '../db/roles.ts';
 import { t } from '../i18n/index.ts';
 import { postgresErrorCode } from './account-command.ts';
 
@@ -34,10 +34,7 @@ async function main(): Promise<void> {
     pool = createPool(adminUrl);
     const { created, passwords } = await withTransaction(pool, async (client) => {
       const result = await ensureDatabaseRoles(client, { passwords: true });
-      await client.query(
-        `ALTER SCHEMA public OWNER TO ${client.escapeIdentifier(DATABASE_ROLES.owner)}`
-      );
-      await client.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC');
+      await handOverPublicSchema(client);
       return result;
     });
     for (const role of Object.values(DATABASE_ROLES)) {
