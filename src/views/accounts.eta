@@ -55,6 +55,15 @@
           <button type="submit"><%= it.t('accounts.list.reactivate_submit') %></button>
         </form>
 <% } %>
+<% if (account.canErase) { %>
+        <a href="/accounts/<%= account.id %>/erase"><%= it.t('erasure.list.link') %></a>
+<% } %>
+<% } %>
+<% if (account.canExport) { %>
+        <form method="post" action="/accounts/<%= account.id %>/export">
+          <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+          <button type="submit"><%= it.t('export.list.submit') %></button>
+        </form>
 <% } %>
       </td>
     </tr>

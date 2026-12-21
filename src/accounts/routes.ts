@@ -127,15 +127,22 @@ export function registerAccountRoutes(app: FastifyInstance, options: AccountRout
       showCreateAccount: user.role === 'administrator',
       accounts: accounts.map((account) => {
         const own = account.id === user.id;
+        const erased = account.erasedAt !== null;
         const active = account.deactivatedAt === null;
-        const administers = user.role === 'administrator' && !own;
+        // An erased placeholder gets no action at all (design section 9).
+        const administers = user.role === 'administrator' && !own && !erased;
+        let statusName = t('accounts.list.status_active');
+        if (erased) statusName = t('erasure.list.status_erased');
+        else if (!active) statusName = t('accounts.list.status_deactivated');
         return {
           id: account.id,
           username: account.username,
           roleName: roleLabel(account.role),
-          statusName: active ? t('accounts.list.status_active') : t('accounts.list.status_deactivated'),
+          statusName,
           own,
-          canReset: active && canResetPassword(user.role, user.id, account),
+          canExport: user.role === 'administrator' && !erased,
+          canErase: administers && !active,
+          canReset: !erased && active && canResetPassword(user.role, user.id, account),
           canDeactivate: administers && active,
           canReactivate: administers && !active,
           roleOptions: administers && active && ACCOUNT_FORM_ROLES.includes(account.role)

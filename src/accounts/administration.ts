@@ -63,12 +63,14 @@ async function prepare(
   const activeAdministrators = administrators.rows.map((row) => row.id);
   if (!activeAdministrators.includes(input.actorId)) return { kind: 'actor_inactive' };
 
-  const target = await client.query<{ id: string; role: Role; deactivated_at: Date | null }>(
-    'SELECT id, role, deactivated_at FROM users WHERE id = $1 FOR UPDATE',
+  const target = await client.query<{ id: string; role: Role; deactivated_at: Date | null; erased_at: Date | null }>(
+    'SELECT id, role, deactivated_at, erased_at FROM users WHERE id = $1 FOR UPDATE',
     [input.targetId]
   );
   const row = target.rows[0];
-  if (!row) return { kind: 'not_found' };
+  // An erased staff placeholder keeps deactivated_at, but it is gone for every
+  // change, so an erasure that wins the administrator lock is never undone.
+  if (!row || row.erased_at !== null) return { kind: 'not_found' };
 
   return {
     kind: 'locked',

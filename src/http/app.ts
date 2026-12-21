@@ -10,6 +10,8 @@ import { registerAbsenceRoutes } from '../absences/routes.ts';
 import { registerAccountRoutes, registerHomeRoute } from '../accounts/routes.ts';
 import { registerAuthRoutes } from '../auth/routes.ts';
 import { registerCheckRoutes } from '../check/routes.ts';
+import { registerErasureRoutes } from '../erasure/routes.ts';
+import { registerExportRoutes } from '../export/routes.ts';
 import { registerHistoryRoutes } from '../history/routes.ts';
 import { registerPresenceRoutes } from '../presence/routes.ts';
 import { registerRoomRoutes } from '../rooms/routes.ts';
@@ -65,6 +67,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     registerPresenceRoutes(app, { pool: options.pool, now });
     registerAbsenceRoutes(app, { pool: options.pool, now });
     registerHistoryRoutes(app, { pool: options.pool, now });
+    registerExportRoutes(app, { pool: options.pool, now });
+    registerErasureRoutes(app, { pool: options.pool });
   }
 
   options.registerRoutes?.(app);

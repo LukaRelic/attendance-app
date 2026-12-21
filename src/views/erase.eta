@@ -1,0 +1,23 @@
+<% layout('layout') %>
+<h1><%= it.t('erasure.page.heading') %></h1>
+<% if (it.error) { %>
+<p class="error" role="alert"><%= it.error %></p>
+<% } %>
+<p><%= it.usernameLine %></p>
+<p><%= it.roleLine %></p>
+<p><%= it.deactivatedLine %></p>
+<p><strong><%= it.t('erasure.page.warning') %></strong></p>
+<p><%= it.t('erasure.page.export_hint') %></p>
+<form method="post" action="/accounts/<%= it.id %>/export">
+  <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+  <button type="submit"><%= it.t('export.list.submit') %></button>
+</form>
+<form method="post" action="/accounts/<%= it.id %>/erase">
+  <input type="hidden" name="_csrf" value="<%= it.csrfToken %>">
+  <p>
+    <label for="username"><%= it.t('erasure.page.confirm_label') %></label>
+    <input id="username" name="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" value="" required>
+  </p>
+  <p><button type="submit"><%= it.t('erasure.page.submit') %></button></p>
+</form>
+<p><a href="/accounts"><%= it.t('erasure.page.back') %></a></p>
